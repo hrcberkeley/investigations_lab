@@ -18,8 +18,11 @@
     .bar-fld select{max-width:22ch}
 
     /* start screen */
-    .start-form{margin-top:28px;display:grid;gap:8px;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
-    .start-form input{height:42px;font-size:16px;width:100%}
+    .start-choices{margin-top:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;align-items:stretch}
+    .start-form{display:grid;align-content:start;gap:8px;padding:20px;border:1px solid var(--line-2);border-radius:3px;background:var(--surface)}
+    .start-form h2{margin:0;font-size:20px;line-height:1.2;font-weight:800}
+    .start-form > p.hint:first-of-type{margin-bottom:6px}
+    .start-form input{height:44px;font-size:16px;width:100%}
     .start-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:6px}
     .start-project{margin-top:18px;max-width:320px}
     .sample .badge{font-size:12px}
@@ -234,9 +237,9 @@
       <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/></svg>
       <b>Investigations Lab</b><span>QueryForge</span>
     </button>
-    <div class="seg" id="modeSeg" role="group" aria-label="How to search" hidden>
+    <div class="seg" id="modeSeg" role="group" aria-label="How to search">
       <button type="button" id="segBuilder" aria-pressed="true" class="on">Query builder</button>
-      <button type="button" id="segSimple" aria-pressed="false">Single query</button>
+      <button type="button" id="segSimple" aria-pressed="false">Simple search</button>
     </div>
     <div class="sp"></div>
     <label class="bar-fld" for="activeProject"><span>Project</span><select id="activeProject" disabled><option value="general">General</option></select></label>
@@ -250,15 +253,27 @@
       <div>
         <h1>Build systematic news searches</h1>
         <p class="lede">QueryForge turns a topic into precise Google searches. It can limit a search to the newspapers, universities or government sites of one country, and it splits a long period into date windows so that you can show you searched all of it, one window at a time.</p>
-        <form class="start-form" id="startForm">
-          <label class="fld" for="startTerms"><span>What are you looking for?</span></label>
-          <input type="text" id="startTerms" placeholder="forced returns, Libya" autocomplete="off" spellcheck="false">
-          <p class="hint">Separate terms with commas. Every term has to appear on the page; you can loosen that, add sites and narrow the search on the next screen.</p>
-          <div class="start-actions">
-            <button class="btn pri lg" type="submit">Build the query</button>
-            <button class="lnk" type="button" id="chooseSimple">I already have a Google query</button>
-          </div>
-        </form>
+        <div class="start-choices">
+          <form class="start-form" id="simpleStartForm" aria-labelledby="simpleStartH">
+            <h2 id="simpleStartH">Simple search</h2>
+            <p class="hint">Write or paste a Google search and run it. You can sweep it across a date range, and every search goes into your search ledger.</p>
+            <label class="fld" for="simpleStart"><span>Your search</span></label>
+            <input type="search" id="simpleStart" placeholder="&quot;forced returns&quot; Libya" autocomplete="off" spellcheck="false">
+            <div class="start-actions">
+              <button class="btn pri lg" type="submit" id="chooseSimple">Search Google</button>
+            </div>
+          </form>
+          <form class="start-form" id="startForm" aria-labelledby="builderStartH">
+            <h2 id="builderStartH">Query builder</h2>
+            <p class="hint">Build a search from terms, then limit it to a country's newspapers, universities or government sites and split it into date windows.</p>
+            <label class="fld" for="startTerms"><span>What are you looking for?</span></label>
+            <input type="text" id="startTerms" placeholder="forced returns, Libya" autocomplete="off" spellcheck="false">
+            <p class="hint">Separate terms with commas. You can loosen, add sites and narrow the search on the next screen.</p>
+            <div class="start-actions">
+              <button class="btn lg" type="submit">Build the query</button>
+            </div>
+          </form>
+        </div>
         <div class="fld start-project">
           <label for="startProject"><span>Project</span></label>
           <select id="startProject" disabled><option value="general">General</option></select>
@@ -293,7 +308,7 @@
   <!-- ═══ SINGLE QUERY ═══ -->
   <main class="screen" id="simpleMode" hidden>
     <div class="wrap"><section class="simple-shell" aria-labelledby="simpleHeading">
-      <h2 class="b-title" id="simpleHeading">Run a single query</h2>
+      <h2 class="b-title" id="simpleHeading">Simple search</h2>
       <p class="hint">Type or paste a Google query. It is sent exactly as written, opens in Google's Web results in a new tab, and is recorded in your search ledger.</p>
       <form class="simple-form" id="simpleForm">
         <label class="sr" for="simpleQuery">Search query</label>
@@ -4285,7 +4300,6 @@ function chooseMode(mode) {
   $('startScreen').hidden = mode !== 'start';
   $('app').hidden = mode !== 'advanced';
   $('simpleMode').hidden = mode !== 'simple';
-  $('modeSeg').hidden = mode === 'start';
   $('segBuilder').classList.toggle('on', mode === 'advanced');
   $('segSimple').classList.toggle('on', mode === 'simple');
   $('segBuilder').setAttribute('aria-pressed', String(mode === 'advanced'));
@@ -4294,7 +4308,7 @@ function chooseMode(mode) {
   render();
   if (mode === 'simple') $('simpleQuery').focus();
   else if (mode === 'advanced') $('termsAnd').focus();
-  else $('startTerms').focus();
+  else $('simpleStart').focus();
 }
 
 $('startForm').addEventListener('submit', e => {
@@ -4303,7 +4317,14 @@ $('startForm').addEventListener('submit', e => {
   if (t) { $('termsAnd').value = t; state.batchIndex = 0; }
   chooseMode('advanced');
 });
-$('chooseSimple').addEventListener('click', () => chooseMode('simple'));
+// Simple search: carry what was typed on the start screen over and run it, as if typed on the simple screen.
+$('simpleStartForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('simpleStart').value.trim();
+  if (q) $('simpleQuery').value = q;
+  chooseMode('simple');
+  if (q) $('simpleForm').requestSubmit();
+});
 $('segBuilder').addEventListener('click', () => chooseMode('advanced'));
 $('segSimple').addEventListener('click', () => chooseMode('simple'));
 $('brand').addEventListener('click', () => chooseMode('start'));
