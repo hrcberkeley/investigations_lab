@@ -60,7 +60,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-:root{
+:root{color-scheme:light;
   --bg:#ffffff;--surface:#ffffff;--surface-2:#f3f6fa;--ink:#0b1f3a;--ink-2:#33445d;--muted:#5d6a7e;--line:#e0e6ee;--line-2:#8490a3;--brand:#003262;--brand-ink:#ffffff;--pri:#003262;--pri-ink:#ffffff;--accent:#c8102e;--accent-soft:#fbe9ec;
   --bar:#5a6975;--focus:#1c5cab;--sel:#101c25;
   --land:#e5e8e3;--water:#c9d7e1;--border:#9aa6ae;--label:#56626d;--mk:rgba(11,31,58,.55);--halo:rgba(244,247,248,.92);
@@ -69,12 +69,6 @@
   --good:#0a8a0a;--warn:#b07400;--crit:#d03b3b;
   --sans:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
-:root[data-theme="dark"]{color-scheme:dark;
-  --bg:#08111f;--surface:#0e1a2b;--surface-2:#142338;--ink:#e8edf4;--ink-2:#b6c2d3;--muted:#8795a8;--line:#1f2f45;--line-2:#5f7390;--brand:#00264b;--brand-ink:#ffffff;--pri:#6da7ec;--pri-ink:#08111f;--accent:#ff5a6e;--accent-soft:#3a1520;
-  --bar:#8d9eaa;--focus:#6da7ec;--sel:#ffffff;
-  --land:#1a232a;--water:#0c1318;--border:#43525d;--label:#9aa6b0;--mk:#0e1a2b;--halo:rgba(12,19,24,.92);
-  --s1:#5b9cf0;--s2:#f5ad4a;--s3:#1f9a6c;--s4:#b3a3f5;--s5:#e0609a;--s6:#a57a3a;--s7:#9fd6f5;--s8:#e85a5a;--other:#6b7780;
-  --h1:#4a1e0c;--h2:#9c3a13;--h3:#e0612b;--h4:#fbb48c;--good:#0ca30c;--warn:#fab219;--crit:#e66767}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}

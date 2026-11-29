@@ -245,7 +245,6 @@
 import { canStream, streamAudioWindows, wholeFileWindows, wholeFileBytes, gateSilence, ungate, MEDIA_EXT } from './audio-extractor.js';
 
 const $ = (id) => document.getElementById(id);
-if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
 
 // Sizes in MB are the ONNX files actually fetched for each dtype (Hugging Face, Nov 2026).
 const MODELS = {

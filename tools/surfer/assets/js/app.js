@@ -284,34 +284,6 @@ function refreshTimeline() {
   });
 })();
 
-// =========================
-// Theme (Session 8): light/dark with persistence + canvas follow.
-// =========================
-(function wireTheme() {
-  const STORAGE_KEY = 'schuimsurfer-theme';
-  const toggle = document.getElementById('theme-toggle');
-  const icon = document.getElementById('theme-toggle-icon');
-  const label = document.getElementById('theme-toggle-label');
-
-  function apply(theme) {
-    document.documentElement.dataset.theme = theme;
-    const dark = theme === 'dark';
-    if (label) label.textContent = dark ? 'Light theme' : 'Dark theme';
-    if (toggle) toggle.setAttribute('aria-pressed', String(dark));
-    vizManager?.applyTheme?.();
-  }
-
-  const saved = localStorage.getItem(STORAGE_KEY);
-  const initial = saved || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  apply(initial);
-
-  toggle?.addEventListener('click', () => {
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    localStorage.setItem(STORAGE_KEY, next);
-    apply(next);
-  });
-})();
-
 // Persist collapsible sidebar <details class="sidebar-section"> open state.
 (function wireSidebarSections() {
   document.querySelectorAll('details.sidebar-section[id]').forEach(section => {
