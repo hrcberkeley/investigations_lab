@@ -1,143 +1,225 @@
-const GOOGLE_STREET_VIEW_API_KEY_STORAGE = 'geolocator_googleStreetViewApiKey';
-const GOOGLE_STREET_VIEW_API_KEY_LEGACY = 'googleStreetViewApiKey';
+/* ========== STREET LEVEL (Panoramax, optional Mapillary, Google link) ========== */
+const MAPILLARY_TOKEN_STORAGE = 'geolocator_mapillaryToken';
+const GROUND_SEARCH_DEGREES = 0.0014; // about 150 m north-south; Mapillary needs a box under 0.01 degrees
+const groundLayer = L.layerGroup();
+let groundPoint = null;
+let groundRequest = 0;
 
-function loadGoogleStreetViewApiKey() {
-  const existing = localStorage.getItem(GOOGLE_STREET_VIEW_API_KEY_STORAGE);
-  if (existing) return existing;
-  const legacy = localStorage.getItem(GOOGLE_STREET_VIEW_API_KEY_LEGACY);
-  if (legacy) {
-    localStorage.setItem(GOOGLE_STREET_VIEW_API_KEY_STORAGE, legacy);
-    localStorage.removeItem(GOOGLE_STREET_VIEW_API_KEY_LEGACY);
-    return legacy;
-  }
-  return '';
+function groundBox(latlng) {
+  const dLng = GROUND_SEARCH_DEGREES / Math.max(0.2, Math.cos(latlng.lat * Math.PI / 180));
+  return [latlng.lng - dLng, latlng.lat - GROUND_SEARCH_DEGREES, latlng.lng + dLng, latlng.lat + GROUND_SEARCH_DEGREES].map((v) => v.toFixed(6));
 }
 
-function saveGoogleStreetViewApiKey(value) {
-  const normalized = (value || '').trim();
-  if (normalized) {
-    localStorage.setItem(GOOGLE_STREET_VIEW_API_KEY_STORAGE, normalized);
-    localStorage.removeItem(GOOGLE_STREET_VIEW_API_KEY_LEGACY);
-  } else {
-    localStorage.removeItem(GOOGLE_STREET_VIEW_API_KEY_STORAGE);
-    localStorage.removeItem(GOOGLE_STREET_VIEW_API_KEY_LEGACY);
-  }
+async function searchPanoramax(latlng) {
+  const res = await fetch(`https://api.panoramax.xyz/api/search?bbox=${groundBox(latlng).join(',')}&limit=40`, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`Panoramax answered ${res.status}`);
+  const data = await res.json();
+  return (data.features || []).filter((f) => f.geometry && f.assets && f.assets.thumb).map((f) => ({
+    source: 'Panoramax',
+    id: f.id,
+    lat: f.geometry.coordinates[1],
+    lng: f.geometry.coordinates[0],
+    date: f.properties.datetimetz || f.properties.datetime,
+    azimuth: f.properties['view:azimuth'],
+    author: (f.providers || []).map((p) => p.name).join(', ') || f.properties['geovisio:producer'] || 'unknown',
+    license: f.properties.license || 'see source',
+    thumb: f.assets.thumb.href,
+    large: (f.assets.sd || f.assets.thumb).href,
+    link: `https://api.panoramax.xyz/#focus=pic&pic=${encodeURIComponent(f.id)}`
+  }));
 }
 
-function getGoogleStreetViewApiKey() {
-  const input = document.getElementById('googleStreetViewApiKey');
-  const typed = input ? input.value.trim() : '';
-  if (typed) {
-    saveGoogleStreetViewApiKey(typed);
-    return typed;
-  }
-  return loadGoogleStreetViewApiKey();
+async function searchMapillary(latlng, token) {
+  const fields = 'id,thumb_256_url,thumb_1024_url,captured_at,compass_angle,computed_compass_angle,geometry,creator';
+  const res = await fetch(`https://graph.mapillary.com/images?fields=${fields}&bbox=${groundBox(latlng).join(',')}&limit=40`, {
+    headers: { Authorization: `OAuth ${token}` },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!res.ok) throw new Error(`Mapillary answered ${res.status}, which usually means the token is wrong or expired`);
+  const data = await res.json();
+  return (data.data || []).filter((img) => img.geometry && img.thumb_256_url).map((img) => ({
+    source: 'Mapillary',
+    id: img.id,
+    lat: img.geometry.coordinates[1],
+    lng: img.geometry.coordinates[0],
+    date: img.captured_at ? new Date(img.captured_at).toISOString() : null,
+    azimuth: img.computed_compass_angle ?? img.compass_angle,
+    author: img.creator && img.creator.username ? img.creator.username : 'unknown',
+    license: 'CC BY-SA 4.0',
+    thumb: img.thumb_256_url,
+    large: img.thumb_1024_url || img.thumb_256_url,
+    link: `https://www.mapillary.com/app/?pKey=${encodeURIComponent(img.id)}`
+  }));
 }
 
-function showStreetView() {
-  if (!streetViewMarker) {
-    showToast('Click the map first to select a Street View location.', { type: 'error' });
-    return;
-  }
+function describeShot(shot, from) {
+  const metres = Math.round(from.distanceTo([shot.lat, shot.lng]));
+  const when = shot.date ? String(shot.date).slice(0, 10) : 'an unknown date';
+  const facing = Number.isFinite(shot.azimuth) ? `, facing ${Math.round(shot.azimuth)}°` : '';
+  return { title: `${metres} m away, ${when}${facing}`, credit: `${shot.source} photo by ${shot.author}, ${shot.license}` };
+}
 
-  const apiKey = getGoogleStreetViewApiKey();
-  if (!apiKey) {
-    const input = document.getElementById('googleStreetViewApiKey');
-    if (input) input.focus();
-    showToast('Enter a Google Street View API key in Ground settings first.', { type: 'error' });
-    return;
-  }
+function renderGroundResults(shots, notes) {
+  const list = document.getElementById('groundResults');
+  list.replaceChildren();
+  groundLayer.eachLayer((layer) => { if (layer !== groundPoint) groundLayer.removeLayer(layer); });
+  const from = groundPoint.getLatLng();
+  const summary = document.createElement('p');
+  summary.className = 'headline';
+  summary.textContent = shots.length
+    ? `${shots.length} photos were taken within about 150 m.`
+    : 'No open street-level photos were found within about 150 m. Try a nearby street or the Google Maps link below.';
+  list.appendChild(summary);
+  notes.forEach((text) => {
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = text;
+    list.appendChild(p);
+  });
+  shots.slice(0, 30).forEach((shot) => {
+    const info = describeShot(shot, from);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'shot';
+    const img = document.createElement('img');
+    img.src = shot.thumb;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    const text = document.createElement('span');
+    const title = document.createElement('b');
+    title.textContent = info.title;
+    text.append(title, document.createTextNode(info.credit));
+    button.append(img, text);
+    const marker = L.circleMarker([shot.lat, shot.lng], { radius: 6, color: '#003262', weight: 2, fillColor: '#ffffff', fillOpacity: 1 });
+    const open = () => {
+      list.querySelectorAll('.shot.on').forEach((el) => el.classList.remove('on'));
+      button.classList.add('on');
+      openPhotoView(shot, info);
+    };
+    button.addEventListener('click', open);
+    marker.on('click', (e) => { L.DomEvent.stop(e); open(); });
+    groundLayer.addLayer(marker);
+    list.appendChild(button);
+  });
+}
 
-  const lat = streetViewMarker.lat;
-  const lng = streetViewMarker.lng;
-  const iframe = document.getElementById('streetViewPano');
-  iframe.src = `https://www.google.com/maps/embed/v1/streetview?location=${lat},${lng}&key=${encodeURIComponent(apiKey)}&heading=0&pitch=0&fov=90`;
+async function handleGroundClick(latlng) {
+  if (!map.hasLayer(groundLayer)) groundLayer.addTo(map);
+  if (groundPoint) groundLayer.removeLayer(groundPoint);
+  groundPoint = L.marker(latlng, { icon: LeafletIconAssets.createIcon('blue') });
+  groundLayer.addLayer(groundPoint);
+  const link = document.getElementById('googleMapsLink');
+  link.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latlng.lat.toFixed(6)},${latlng.lng.toFixed(6)}`;
+  document.getElementById('groundLinks').hidden = false;
 
+  const request = ++groundRequest;
+  const token = (document.getElementById('mapillaryToken').value || '').trim();
+  document.getElementById('status').textContent = token ? 'Searching Panoramax and Mapillary.' : 'Searching Panoramax.';
+  const searches = [searchPanoramax(latlng)];
+  if (token) searches.push(searchMapillary(latlng, token));
+  const results = await Promise.allSettled(searches);
+  if (request !== groundRequest) return;
+  const notes = [];
+  let shots = [];
+  results.forEach((result, index) => {
+    const name = index === 0 ? 'Panoramax' : 'Mapillary';
+    if (result.status === 'fulfilled') shots = shots.concat(result.value);
+    else notes.push(`${name} could not be searched: ${result.reason && result.reason.name === 'TimeoutError' ? 'it did not answer in 20 seconds' : result.reason.message}.`);
+  });
+  shots.sort((a, b) => latlng.distanceTo([a.lat, a.lng]) - latlng.distanceTo([b.lat, b.lng]));
+  renderGroundResults(shots, notes);
+  document.getElementById('status').textContent = '';
+}
+
+function openPhotoView(shot, info) {
+  const view = document.getElementById('photoView');
+  const img = document.getElementById('photoViewImage');
+  img.referrerPolicy = 'no-referrer';
+  img.src = shot.large;
+  const caption = document.getElementById('photoViewCaption');
+  caption.replaceChildren(document.createTextNode(`${info.title}. ${info.credit}. `));
+  const link = document.createElement('a');
+  link.className = 'lnk';
+  link.href = shot.link;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = `Open in ${shot.source}`;
+  caption.appendChild(link);
+  view.hidden = false;
   currentView = 'streetview';
-  document.getElementById('map').style.display = 'none';
-  document.getElementById('mapCanvas').style.display = 'none';
-  document.getElementById('view3DContainer').classList.remove('active');
-  document.getElementById('peakFinderContainer').classList.remove('active');
-  document.getElementById('streetViewContainer').classList.add('active');
   if (typeof syncDrawingPanel === 'function') syncDrawingPanel();
 }
 
-function backToMap() {
-  document.getElementById('streetViewContainer').classList.remove('active');
-  document.getElementById('view3DContainer').classList.remove('active');
-  document.getElementById('peakFinderContainer').classList.remove('active');
-  const iframe = document.getElementById('streetViewPano');
-  if (iframe) iframe.src = 'about:blank';
-
-  document.getElementById('map').style.display = 'block';
-  document.getElementById('mapCanvas').style.display = 'block';
+function closePhotoView() {
+  const view = document.getElementById('photoView');
+  if (view.hidden) return;
+  view.hidden = true;
+  document.getElementById('photoViewImage').removeAttribute('src');
   currentView = '2d';
-
-  if (mapMode === 'ground' && streetViewMarker) {
-    document.getElementById('streetViewControls').classList.add('visible');
-  }
-
-  setTimeout(() => map.invalidateSize(), 100);
   if (typeof syncDrawingPanel === 'function') syncDrawingPanel();
 }
 
-function toggleSidebar() {
-  const sidebar = document.getElementById('sidebar');
-  const toggle = document.getElementById('sidebarToggle');
-  const collapseBtn = sidebar.querySelector('.collapse-btn');
-  sidebar.classList.toggle('collapsed');
-  const isCollapsed = sidebar.classList.contains('collapsed');
-  toggle.classList.toggle('visible', isCollapsed);
-  collapseBtn.textContent = isCollapsed ? '▶' : '◀';
+function detachGroundMode() {
+  closePhotoView();
+  if (map.hasLayer(groundLayer)) map.removeLayer(groundLayer);
 }
 
-function toggleSummary() {
-  const summary = document.getElementById('summaryPanel');
-  const toggle = document.getElementById('summaryToggle');
-  const collapseBtn = summary.querySelector('.collapse-btn');
-  summary.classList.toggle('collapsed');
-  const isCollapsed = summary.classList.contains('collapsed');
-  toggle.classList.toggle('visible', isCollapsed);
-  collapseBtn.textContent = isCollapsed ? '◀' : '▶';
+function restoreGroundMode() {
+  if (groundPoint) groundLayer.addTo(map);
 }
 
+/* ========== Help, first run and shared panels ========== */
 function showHelp() {
-  document.getElementById('helpOverlay').classList.add('visible');
+  const dialog = document.getElementById('helpOverlay');
+  if (!dialog.open) dialog.showModal();
 }
 
 function hideHelp() {
-  document.getElementById('helpOverlay').classList.remove('visible');
+  document.getElementById('helpOverlay').close();
 }
 
 document.getElementById('helpOverlay').addEventListener('click', (event) => {
   if (event.target === event.currentTarget) hideHelp();
 });
 
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && document.getElementById('helpOverlay').classList.contains('visible')) {
-    hideHelp();
-  }
-});
+function dismissFirstRun() {
+  document.getElementById('firstRun').hidden = true;
+  try { localStorage.setItem('geolocator_seenIntro', '1'); } catch (e) { /* storage blocked: show it again next time */ }
+}
+
+function startTask(mode) {
+  dismissFirstRun();
+  setMapMode(mode);
+  if (mode === 'ground' && !imageLayers.length) document.getElementById('imageUpload').click();
+}
 
 document.addEventListener('DOMContentLoaded', () => {
-  ['mapillaryClientId', 'mapillaryClientSecret', 'mapillaryAccessToken', 'mapillaryTokenExpiry'].forEach((key) => {
+  ['mapillaryClientId', 'mapillaryClientSecret', 'mapillaryAccessToken', 'mapillaryTokenExpiry', 'geolocator_googleStreetViewApiKey', 'googleStreetViewApiKey', 'mapboxToken'].forEach((key) => {
     localStorage.removeItem(key);
   });
+  const token = document.getElementById('mapillaryToken');
+  token.value = localStorage.getItem(MAPILLARY_TOKEN_STORAGE) || '';
+  token.addEventListener('change', () => {
+    const value = token.value.trim();
+    if (value) localStorage.setItem(MAPILLARY_TOKEN_STORAGE, value);
+    else localStorage.removeItem(MAPILLARY_TOKEN_STORAGE);
+  });
 
-  const input = document.getElementById('googleStreetViewApiKey');
-  if (input && !input.value) input.value = loadGoogleStreetViewApiKey();
+  let seen = false;
+  try { seen = localStorage.getItem('geolocator_seenIntro') === '1'; } catch (e) { seen = false; }
+  document.getElementById('firstRun').hidden = seen;
+
   initFilters();
-  document.getElementById('streetViewControls').classList.remove('visible');
   setTimeout(() => {
     map.invalidateSize();
     resizeMapCanvas();
   }, 100);
 });
 
-window.saveGoogleStreetViewApiKey = saveGoogleStreetViewApiKey;
-window.showStreetView = showStreetView;
-window.backToMap = backToMap;
-window.toggleSidebar = toggleSidebar;
-window.toggleSummary = toggleSummary;
+window.handleGroundClick = handleGroundClick;
+window.closePhotoView = closePhotoView;
 window.showHelp = showHelp;
 window.hideHelp = hideHelp;
+window.dismissFirstRun = dismissFirstRun;
+window.startTask = startTask;

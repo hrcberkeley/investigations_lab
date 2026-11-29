@@ -7,7 +7,8 @@
 
 import { rawData, filteredData, graphData, communities, cibDetection, networkMetrics, filteredIndices, vizManager, coordinationGraph } from './state.js';
 import { embeddingsCache } from './performance-utils.js';
-import { encodeEmbeddingPair, decodeProjectEmbeddings } from './embedding-codec.js';
+import { extractUrlsFromText } from './cib-algorithms.js';
+import { encodeEmbeddingPair, decodeProjectEmbeddings, EMBEDDING_MODEL } from './embedding-codec.js';
 
 // Re-export so existing importers (app.js) can keep getting it from data-loader.
 export { decodeProjectEmbeddings };
@@ -107,6 +108,7 @@ export async function convertCSVToUnified(csvData, mapping, dateFormat, onProgre
         },
         createTime: timestamp,
         desc: getCell('text') || '',
+        urls: extractUrlsFromText(getCell('text') || ''), // links in the text, for the shared-link check
         challenges: hashtags,
         textExtra: mentions,
         stats: {
@@ -299,26 +301,21 @@ export async function saveCheckpoint(operation, progress, partialResults = null,
   try {
     const db = await openCheckpointDB();
     const includeData = options.includeData === true;
-    let preservedData = null;
-    let preservedFilteredData = null;
-    let preservedHasSnapshot = false;
-
+    // The data snapshot lives in its own record ('data'), written once per run.
+    // Progress updates only rewrite the small 'current' record, so they never
+    // re-clone a large dataset on the main thread.
+    let hasSnapshot = includeData;
     if (!includeData) {
       try {
         const readTx = db.transaction([CHECKPOINT_STORE_NAME], 'readonly');
-        const readStore = readTx.objectStore(CHECKPOINT_STORE_NAME);
         const existing = await new Promise((resolve, reject) => {
-          const req = readStore.get('current');
+          const req = readTx.objectStore(CHECKPOINT_STORE_NAME).get('current');
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => reject(req.error);
         });
-        if (existing && existing.hasDataSnapshot && Array.isArray(existing.data)) {
-          preservedData = existing.data;
-          preservedFilteredData = existing.filteredData;
-          preservedHasSnapshot = true;
-        }
+        hasSnapshot = !!existing?.hasDataSnapshot;
       } catch (e) {
-        // Continue without preserved snapshot if this fails.
+        // Continue without the snapshot flag if this fails.
       }
     }
 
@@ -330,8 +327,6 @@ export async function saveCheckpoint(operation, progress, partialResults = null,
       dataSize: rawData.length,
       filteredDataSize: filteredData?.length || 0,
 
-      data: includeData ? rawData : preservedData,
-      filteredData: includeData ? filteredData : preservedFilteredData,
 
       recoveryData: partialResults ? {
         cibResults: partialResults.results ? {
@@ -346,19 +341,20 @@ export async function saveCheckpoint(operation, progress, partialResults = null,
         rawDataSample: rawData.slice(0, 100),
         graphSize: graphData ? { nodes: graphData.nodes?.length, links: graphData.links?.length } : null
       },
-      hasDataSnapshot: includeData || preservedHasSnapshot
+      hasDataSnapshot: hasSnapshot
     };
 
     const transaction = db.transaction([CHECKPOINT_STORE_NAME], 'readwrite');
     const store = transaction.objectStore(CHECKPOINT_STORE_NAME);
     store.put(checkpoint);
+    if (includeData) store.put({ id: 'data', data: rawData, filteredData });
 
     await new Promise((resolve, reject) => {
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
     });
 
-    console.log(`📌 Checkpoint saved to IndexedDB: ${operation} (${progress}%) - Stage: ${partialResults?.stage || 'N/A'}`);
+    console.log(`Checkpoint saved to IndexedDB: ${operation} (${progress}%) - Stage: ${partialResults?.stage || 'N/A'}`);
     db.close();
   } catch (error) {
     console.warn('Failed to save checkpoint to IndexedDB:', error);
@@ -381,6 +377,7 @@ export async function clearCheckpoint() {
     const transaction = db.transaction([CHECKPOINT_STORE_NAME], 'readwrite');
     const store = transaction.objectStore(CHECKPOINT_STORE_NAME);
     store.delete('current');
+    store.delete('data');
 
     await new Promise((resolve, reject) => {
       transaction.oncomplete = resolve;
@@ -401,12 +398,17 @@ export async function getCheckpoint() {
     const db = await openCheckpointDB();
     const transaction = db.transaction([CHECKPOINT_STORE_NAME], 'readonly');
     const store = transaction.objectStore(CHECKPOINT_STORE_NAME);
-    const request = store.get('current');
-
-    const checkpoint = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+    const read = (key) => new Promise((resolve, reject) => {
+      const req = store.get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
+    const checkpoint = await read('current');
+    if (checkpoint?.hasDataSnapshot && !checkpoint.data) {
+      const snap = await read('data');
+      checkpoint.data = snap?.data;
+      checkpoint.filteredData = snap?.filteredData;
+    }
 
     db.close();
 
@@ -519,6 +521,7 @@ export function buildProjectParts(uiState) {
     datasetSize: rawData.length,
     platform: 'Unknown',
     hasEmbeddings,
+    embeddingModel: hasEmbeddings ? EMBEDDING_MODEL.id : null,
     hasCibAnalysis: !!serializedCibDetection,
     hasCommunities: !!serializedCommunities
   };
@@ -546,7 +549,7 @@ export function buildProjectParts(uiState) {
   parts.push(',"uiState":' + JSON.stringify(uiState));
   parts.push('}');
 
-  console.log('📦 Project parts prepared for serialization');
+  console.log('Project parts prepared for serialization');
   console.log(`  - Raw data: ${rawData.length} posts`);
   console.log(`  - Graph: ${graphData?.nodes?.length || 0} nodes, ${graphData?.links?.length || 0} links`);
   console.log(`  - Embeddings: ${embeddingsCache?.cache?.size || 0} cached entries`);

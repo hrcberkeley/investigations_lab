@@ -47,6 +47,10 @@ function isNonMousePointerEvent(event) {
 }
 
 function startImagePan(e) {
+  // Pan only for presses on the photo canvas itself (the drawing overlay forwards presses on its
+  // empty background there). A press on a drawn shape or a note bubbles up here too, and must
+  // move only that item.
+  if (e.target !== imageCanvas) return;
   const tool = getActiveTool();
   const leftClick = e.button === 0;
   const midClick = e.button === 1;

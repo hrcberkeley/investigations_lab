@@ -1,8 +1,8 @@
 {
-  "name": "In‑Browser RAG",
-  "short_name": "RAG",
+  "name": "B-RAG, Investigations Lab",
+  "short_name": "B-RAG",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#111111",
-  "theme_color": "#111111"
+  "background_color": "#ffffff",
+  "theme_color": "#003262"
 }

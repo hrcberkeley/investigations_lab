@@ -45,7 +45,7 @@ function createStickyNote(x, y, container, panelKey = 'image', record = true, fo
   const noteDiv = document.createElement('div');
   noteDiv.className = 'sticky-note';
   noteDiv.id = noteId;
-  noteDiv.innerHTML = '<div class="sticky-note-header"><span class="sticky-note-drag-handle">⠿⠿</span><button class="sticky-note-delete" type="button" title="Delete note" aria-label="Delete note">×</button></div><textarea class="sticky-note-textarea" placeholder="Type your note here..."></textarea>';
+  noteDiv.innerHTML = '<div class="sticky-note-header"><span class="sticky-note-drag-handle">Note</span><button class="sticky-note-delete" type="button" title="Delete note" aria-label="Delete note">×</button></div><textarea class="sticky-note-textarea" placeholder="Type a note"></textarea>';
 
   const note = {
     id: noteId,

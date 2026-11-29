@@ -1,6 +1,4 @@
 (function() {
-  const pending = new Map();
-
   function loadStyle(id, href) {
     if (document.getElementById(id)) return;
     const link = document.createElement('link');
@@ -10,42 +8,13 @@
     document.head.appendChild(link);
   }
 
-  function loadScript(id, src) {
-    if (pending.has(id)) return pending.get(id);
-    const existing = document.getElementById(id);
-    if (existing && existing.dataset.loaded === 'true') return Promise.resolve();
-
-    const promise = new Promise((resolve, reject) => {
-      const script = existing || document.createElement('script');
-      script.id = id;
-      script.onload = () => {
-        script.dataset.loaded = 'true';
-        resolve();
-      };
-      script.onerror = () => reject(new Error(`Failed to load ${src}`));
-      if (!existing) {
-        script.src = src;
-        document.head.appendChild(script);
-      }
-    });
-    pending.set(id, promise);
-    return promise;
+  // MapLibre GL 6 ships only as an ES module; it finds its worker next to itself.
+  async function loadMapLibre() {
+    if (window.maplibregl) return window.maplibregl;
+    loadStyle('maplibreStyle', 'assets/vendor/maplibre-gl/maplibre-gl.css');
+    window.maplibregl = await import(new URL('assets/vendor/maplibre-gl/maplibre-gl.mjs', document.baseURI).href);
+    return window.maplibregl;
   }
 
-  async function loadMapboxRuntime() {
-    if (window.mapboxgl) return window.mapboxgl;
-    loadStyle('mapboxRuntimeStyle', 'assets/vendor/mapbox-gl/mapbox-gl.css');
-    await loadScript('mapboxRuntimeScript', 'assets/vendor/mapbox-gl/mapbox-gl.js');
-    window.mapboxgl.workerUrl = 'assets/vendor/mapbox-gl/mapbox-gl-csp-worker.js';
-    return window.mapboxgl;
-  }
-
-  async function loadPeakFinderRuntime() {
-    if (window.PeakFinder && window.PeakFinder.utils) return window.PeakFinder;
-    await loadScript('peakFinderRuntimeScript', 'https://www.peakfinder.com/script/peakfinder.1.0.min.js');
-    return window.PeakFinder;
-  }
-
-  window.loadMapboxRuntime = loadMapboxRuntime;
-  window.loadPeakFinderRuntime = loadPeakFinderRuntime;
+  window.loadMapLibre = loadMapLibre;
 })();

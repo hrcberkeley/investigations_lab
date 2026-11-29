@@ -9,6 +9,7 @@
 // (precomputed statistics, inverted indexes, bounded edit distance, deduped
 // caption embeddings) plus batching and progress reporting.
 
+import { EMBEDDING_MODEL } from './embedding-codec.js';
 import {
   calculateDatasetStatistics,
   buildHashtagStatistics,
@@ -22,6 +23,8 @@ import {
   detectSynchronizedPosting,
   findSimilarEmbeddingPairs,
   detectRareItemGroups,
+  windowedItemSets,
+  isFlagged,
 } from './cib-algorithms.js';
 
 // =========================
@@ -38,16 +41,16 @@ async function loadTransformersLibrary() {
     const module = await import('./transformers.min.js');
     self.pipeline = module.pipeline;
     transformersLoaded = true;
-    self.postMessage({ type: 'log', message: '✓ Transformers.js library loaded' });
+    self.postMessage({ type: 'log', message: 'Transformers.js library loaded' });
   } catch (error) {
-    self.postMessage({ type: 'log', message: `⚠️ Failed to load Transformers.js: ${error.message}` });
+    self.postMessage({ type: 'log', message: `Failed to load Transformers.js: ${error.message}` });
     throw error;
   }
 }
 
 async function initEmbeddingModel() {
   if (!extractor) {
-    self.postMessage({ type: 'log', message: 'Loading embedding model (Xenova/all-MiniLM-L6-v2, ~23MB)...' });
+    self.postMessage({ type: 'log', message: `Loading embedding model (${EMBEDDING_MODEL.id}, about 135 MB on first use)...` });
 
     await loadTransformersLibrary();
 
@@ -56,8 +59,12 @@ async function initEmbeddingModel() {
       throw new Error('Transformers.js pipeline not available. Library may not have loaded correctly.');
     }
 
-    extractor = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
-    self.postMessage({ type: 'log', message: '✓ Embedding model ready (384-dimensional vectors)' });
+    // Multilingual (50+ languages) paraphrase model, pinned to one revision so
+    // similarity scores stay reproducible. It is symmetric: no "query:"/"passage:"
+    // prefixes (those are an e5 convention). Weights come from huggingface.co once
+    // and are then kept in the browser cache.
+    extractor = await pipeline('feature-extraction', EMBEDDING_MODEL.id, { revision: EMBEDDING_MODEL.revision, quantized: true });
+    self.postMessage({ type: 'log', message: 'Embedding model ready (384-dimensional vectors)' });
   }
   return extractor;
 }
@@ -180,19 +187,22 @@ function reportProgress(progress, message) {
 
 // Base score contribution per indicator type (applied once per indicator,
 // regardless of how many separate pieces of evidence support it).
+// Behavioural co-action (synchronized timing, co-sharing rare URLs, co-reposting
+// the same accounts) is weighted above text similarity: LLM paraphrasing can
+// defeat caption matching for free, but acting together leaves traces.
 const INDICATOR_SCORES = {
-  sync: 25,
+  sync: 30,
+  urls: 30,     // co-sharing a rare URL
+  repost: 25,   // systematically amplifying the same source accounts
   hashtags: 20,
   username: 10,
   volume: 15,
   burst: 15,
   rhythm: 20,
   night: 25,
-  semantic: 25,
-  template: 20,
+  semantic: 15, // secondary: paraphrasing defeats it
+  template: 15, // secondary: paraphrasing defeats it
   creation: 30,
-  urls: 22,     // co-sharing a rare URL is a strong coordination signal
-  repost: 18,   // systematically amplifying the same source accounts
 };
 
 function formatPartnerList(names, limit = 5) {
@@ -250,15 +260,21 @@ function buildCoordinationGraph(
   repostGroups = []
 ) {
   const MAX_GROUP_RENDER = 20;
+  // ponytail: hard edge cap. Acting-together edges are added first so they are
+  // always kept; weaker text and hashtag edges past the cap are dropped (a Map
+  // holds at most 2^24 entries, and the browser cannot draw millions of links).
+  const MAX_EDGES = 300000;
+  let truncated = false;
 
   const edgeMap = new Map(); // canonicalKey -> { source, target, weight, signalsSet }
 
   function addEdge(a, b, signal, weight) {
-    if (a === b) return;
+    if (a === b || !suspiciousUsers.has(a) || !suspiciousUsers.has(b)) return; // flagged accounts only
     const src = a < b ? a : b;
     const tgt = a < b ? b : a;
     const key = `${src}\x00${tgt}`;
     if (!edgeMap.has(key)) {
+      if (edgeMap.size >= MAX_EDGES) { truncated = true; return; }
       edgeMap.set(key, { source: src, target: tgt, weight: 0, signalsSet: new Set() });
     }
     const e = edgeMap.get(key);
@@ -269,6 +285,26 @@ function buildCoordinationGraph(
   // Sync pairs (pairwise, exact count)
   for (const g of synchGroups) {
     addEdge(g.u1, g.u2, 'sync', g.syncCount || 1);
+  }
+
+  // URL co-share groups (clique, capped) — Session 5
+  for (const g of urlGroups) {
+    const members = g.users.slice(0, MAX_GROUP_RENDER);
+    for (let i = 0; i < members.length; i++) {
+      for (let j = i + 1; j < members.length; j++) {
+        addEdge(members[i], members[j], 'urls', 1);
+      }
+    }
+  }
+
+  // Co-repost groups (clique, capped) — Session 5
+  for (const g of repostGroups) {
+    const members = g.users.slice(0, MAX_GROUP_RENDER);
+    for (let i = 0; i < members.length; i++) {
+      for (let j = i + 1; j < members.length; j++) {
+        addEdge(members[i], members[j], 'repost', 1);
+      }
+    }
   }
 
   // Semantic groups (users already deduplicated per group)
@@ -324,26 +360,6 @@ function buildCoordinationGraph(
     }
   }
 
-  // URL co-share groups (clique, capped) — Session 5
-  for (const g of urlGroups) {
-    const members = g.users.slice(0, MAX_GROUP_RENDER);
-    for (let i = 0; i < members.length; i++) {
-      for (let j = i + 1; j < members.length; j++) {
-        addEdge(members[i], members[j], 'urls', 1);
-      }
-    }
-  }
-
-  // Co-repost groups (clique, capped) — Session 5
-  for (const g of repostGroups) {
-    const members = g.users.slice(0, MAX_GROUP_RENDER);
-    for (let i = 0; i < members.length; i++) {
-      for (let j = i + 1; j < members.length; j++) {
-        addEdge(members[i], members[j], 'repost', 1);
-      }
-    }
-  }
-
   // Build node list
   const nodeList = Array.from(suspiciousUsers).map(id => ({
     id,
@@ -384,7 +400,7 @@ function buildCoordinationGraph(
   }
   const components = Array.from(compMap.values()).sort((a, b) => b.length - a.length);
 
-  return { nodes: nodeList, links: linkList, components };
+  return { nodes: nodeList, links: linkList, components, truncated };
 }
 
 // =========================
@@ -411,6 +427,8 @@ async function detectCIB(filteredData, params, timeWindow) {
   const userUrlSets = new Map();        // userId -> Set<url>   (Session 5)
   const userDomainSets = new Map();     // userId -> Set<domain>(Session 5)
   const userRepostSets = new Map();     // userId -> Set<targetId> (Session 5)
+  const urlEvents = [];                 // { user, item, t } for windowed co-sharing
+  const repostEvents = [];
   let postsWithUrls = 0;
   let postsWithRepost = 0;
 
@@ -426,7 +444,7 @@ async function detectCIB(filteredData, params, timeWindow) {
       let dset = userDomainSets.get(userId);
       if (!dset) { dset = new Set(); userDomainSets.set(userId, dset); }
       for (let i = 0; i < urls.length; i++) {
-        if (urls[i]?.url) uset.add(urls[i].url);
+        if (urls[i]?.url) { uset.add(urls[i].url); urlEvents.push({ user: userId, item: urls[i].url, t: post.data.createTime }); }
         if (urls[i]?.domain) dset.add(urls[i].domain);
       }
     }
@@ -437,6 +455,7 @@ async function detectCIB(filteredData, params, timeWindow) {
       let rset = userRepostSets.get(userId);
       if (!rset) { rset = new Set(); userRepostSets.set(userId, rset); }
       rset.add(String(repost.targetId));
+      repostEvents.push({ user: userId, item: String(repost.targetId), t: post.data.createTime });
     }
 
     if (!fullPostsByUser.has(userId)) fullPostsByUser.set(userId, []);
@@ -511,14 +530,13 @@ async function detectCIB(filteredData, params, timeWindow) {
     }
   }
 
-  let identicalHashtagUsers = 0;
+  const identicalHashtagUsers = new Set(); // distinct accounts, not group memberships
   hashtagSequences.forEach((data) => {
     if (data.users.size >= params.minHashtagGroupSize) {
-      data.users.forEach(u => results.suspiciousUsers.add(u));
-      identicalHashtagUsers += data.users.size;
+      data.users.forEach(u => { results.suspiciousUsers.add(u); identicalHashtagUsers.add(u); });
     }
   });
-  results.indicators.identicalHashtags = identicalHashtagUsers;
+  results.indicators.identicalHashtags = identicalHashtagUsers.size;
   results.indicators.identicalHashtagsDetails = Array.from(hashtagSequences.entries())
     .filter(([, data]) => data.users.size >= params.minHashtagGroupSize)
     .map(([tags, data]) => ({ tags, count: data.users.size }))
@@ -750,7 +768,7 @@ async function detectCIB(filteredData, params, timeWindow) {
   if (creationResult.totalAccounts > 0 && creationResult.accountsWithCreationTime === 0) {
     self.postMessage({
       type: 'log',
-      message: 'ℹ️ No account creation dates in this dataset (typically only present in Twitter/X data) — creation clustering cannot run.',
+      message: 'No account creation dates in this dataset (typically only present in Twitter/X data) — creation clustering cannot run.',
     });
   }
   creationClusters.forEach(cluster => {
@@ -762,31 +780,38 @@ async function detectCIB(filteredData, params, timeWindow) {
   reportProgress(87, 'Analyzing shared URLs...');
   const urlMaxFraction = params.urlRarityMaxFraction ?? 0.5;
   const minUrlGroupSize = params.minUrlGroupSize ?? 3;
-  const urlGroups = detectRareItemGroups(userUrlSets, { minGroupSize: minUrlGroupSize, maxUserFraction: urlMaxFraction });
+  // Rare = few accounts ever posted it; co-shared = posted by different accounts
+  // within the time window of each other.
+  const coActionGroups = (sets, events, minGroupSize, maxUserFraction) => {
+    const rare = new Set(detectRareItemGroups(sets, { minGroupSize, maxUserFraction }).map(g => g.item));
+    return detectRareItemGroups(windowedItemSets(events, timeWindow), { minGroupSize, maxUserFraction: 1 })
+      .filter(g => rare.has(g.item));
+  };
+  const urlGroups = coActionGroups(userUrlSets, urlEvents, minUrlGroupSize, urlMaxFraction);
   const domainGroups = detectRareItemGroups(userDomainSets, { minGroupSize: minUrlGroupSize, maxUserFraction: urlMaxFraction });
   urlGroups.forEach(g => g.users.forEach(u => results.suspiciousUsers.add(u)));
   results.indicators.urlCoshare = urlGroups.length;
   results.indicators.urlCoshareDetails = urlGroups.slice(0, 50).map(g => ({ url: g.item, users: g.users.length }));
   results.indicators.urlCoverage = postsWithUrls;
   if (postsWithUrls === 0) {
-    self.postMessage({ type: 'log', message: 'ℹ️ No URLs found in this dataset — URL co-sharing detection cannot run.' });
+    self.postMessage({ type: 'log', message: 'No URLs found in this dataset — URL co-sharing detection cannot run.' });
   }
 
   // ---- 11) Co-repost / co-amplification (rare shared amplified targets) ----
   reportProgress(89, 'Analyzing repost/amplification patterns...');
   const minRepostGroupSize = params.minRepostGroupSize ?? 3;
-  const repostGroups = detectRareItemGroups(userRepostSets, { minGroupSize: minRepostGroupSize, maxUserFraction: params.repostRarityMaxFraction ?? 0.5 });
+  const repostGroups = coActionGroups(userRepostSets, repostEvents, minRepostGroupSize, params.repostRarityMaxFraction ?? 0.5);
   repostGroups.forEach(g => g.users.forEach(u => results.suspiciousUsers.add(u)));
   results.indicators.repost = repostGroups.length;
   results.indicators.repostDetails = repostGroups.slice(0, 50).map(g => ({ target: g.item, users: g.users.length }));
   results.indicators.repostCoverage = postsWithRepost;
   if (postsWithRepost === 0) {
-    self.postMessage({ type: 'log', message: 'ℹ️ No repost/quote relations in this dataset (typically only present in Twitter/X data) — co-repost detection cannot run.' });
+    self.postMessage({ type: 'log', message: 'No repost/quote relations in this dataset (typically only present in Twitter/X data) — co-repost detection cannot run.' });
   }
   await yieldToEventLoop();
 
   // ---- Risk scores (structured indicators, not text matching) ----
-  reportProgress(90, `Calculating risk scores for ${results.suspiciousUsers.size} flagged accounts...`);
+  reportProgress(90, `Scoring ${results.suspiciousUsers.size} accounts with at least one signal...`);
 
   // Pre-index pairwise evidence by user for O(1) lookup during scoring
   const syncPartnersByUser = new Map();
@@ -797,15 +822,15 @@ async function detectCIB(filteredData, params, timeWindow) {
     syncPartnersByUser.get(g.u2).push(g.u1);
   });
 
-  const hashtagPartnersByUser = new Map();
+  // userId -> the hashtag groups (Sets) it belongs to. Partners are resolved per
+  // user below; copying every group into every member's list was O(k^2) per group
+  // and stalled the worker on 50k-post files.
+  const hashtagGroupsByUser = new Map();
   hashtagSequences.forEach((data) => {
     if (data.users.size < params.minHashtagGroupSize) return;
     data.users.forEach(userId => {
-      if (!hashtagPartnersByUser.has(userId)) hashtagPartnersByUser.set(userId, []);
-      const partners = hashtagPartnersByUser.get(userId);
-      data.users.forEach(other => {
-        if (other !== userId) partners.push(other);
-      });
+      if (!hashtagGroupsByUser.has(userId)) hashtagGroupsByUser.set(userId, []);
+      hashtagGroupsByUser.get(userId).push(data.users);
     });
   });
 
@@ -855,6 +880,7 @@ async function detectCIB(filteredData, params, timeWindow) {
   results.userScores = new Map();
   results.userReasons = new Map();
 
+  const notFlagged = [];
   results.suspiciousUsers.forEach(userId => {
     const indicatorKeys = new Set();
     const reasons = [];
@@ -865,10 +891,16 @@ async function detectCIB(filteredData, params, timeWindow) {
       reasons.push(`Synchronized posting with: ${formatPartnerList(syncPartners.map(toName))}`);
     }
 
-    const hashtagPartners = hashtagPartnersByUser.get(userId);
-    if (hashtagPartners && hashtagPartners.length > 0) {
-      indicatorKeys.add('hashtags');
-      reasons.push(`Rare hashtag combinations with: ${formatPartnerList(hashtagPartners.map(toName))}`);
+    const hashtagGroups = hashtagGroupsByUser.get(userId);
+    if (hashtagGroups) {
+      const partners = hashtagGroups.length === 1 ? hashtagGroups[0] : new Set(hashtagGroups.flatMap(g => [...g]));
+      const names = [];
+      for (const u of partners) { if (u !== userId) names.push(u); if (names.length >= 5) break; }
+      if (partners.size > 1) {
+        indicatorKeys.add('hashtags');
+        const more = partners.size - 1 - names.length;
+        reasons.push(`Rare hashtag combinations with: ${names.map(toName).join(', ')}${more > 0 ? ` and ${more} more` : ''}`);
+      }
     }
 
     const usernameGroup = usernameGroupByUser.get(userId);
@@ -967,9 +999,34 @@ async function detectCIB(filteredData, params, timeWindow) {
 
     results.userScores.set(userId, Math.min(100, Math.round(score)));
     results.userReasons.set(userId, reasons);
+    if (!isFlagged(indicatorKeys)) notFlagged.push(userId);
   });
 
+  // Apply the flagging rule (cib-algorithms.js isFlagged). Accounts with a single
+  // weak signal keep their reasons for the detail view but are not flagged.
+  notFlagged.forEach(u => results.suspiciousUsers.delete(u));
+  results.indicators.candidateAccounts = results.suspiciousUsers.size + notFlagged.length;
+  results.indicators.singleWeakSignal = notFlagged.length;
+
   reportProgress(95, 'Finalizing analysis...');
+
+  // Accounts linked by behavioural co-action only (timing, rare links, reposts),
+  // grouped with union-find. The headline leads with these.
+  {
+    const parent = new Map();
+    const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+    const join = (a, b) => {
+      if (!parent.has(a)) parent.set(a, a);
+      if (!parent.has(b)) parent.set(b, b);
+      parent.set(find(a), find(b));
+    };
+    synchGroups.forEach(g => join(g.u1, g.u2));
+    [...urlGroups, ...repostGroups].forEach(g => { const u = [...g.users]; for (let i = 1; i < u.length; i++) join(u[0], u[i]); });
+    const sizes = new Map();
+    parent.forEach((_, x) => { const r = find(x); sizes.set(r, (sizes.get(r) || 0) + 1); });
+    results.indicators.coActionAccounts = parent.size;
+    results.indicators.coActionGroups = sizes.size;
+  }
 
   const coordinationGraph = buildCoordinationGraph(
     results.suspiciousUsers,

@@ -1,80 +1,115 @@
-# Geolocation Verification Tool
+# Geolocator
 
-A single-page client-side app for geolocation verification: a rotatable Leaflet map
-with several modes (Places search, Ground imagery, Draw, Line-of-Sight, Angles
-analysis), a side panel for image upload/annotation, and a shared drawing toolbar.
-Projects can be saved to and restored from a versioned JSON file, including image
-layers, linked annotations, notes, map drawings, and viewport state.
+Geolocator is a map and photo workbench for checking where an image was taken. The map
+sits on the left and the photo on the right, and six modes in the top bar each answer one
+question about a candidate place. It is part of the HRI Lab toolkit and is a static page:
+no backend, no build step, no framework.
 
-## Live collaboration
+## What it does
 
-Click **Collaborate** in both browsers. One person chooses **Share my project** and
-sends the invite code; the other chooses **Join a project** and sends the reply code.
-Compare the displayed verification number through a trusted second channel before
-both people confirm it. The host's project then opens in the guest browser, and both
-people can edit images, drawings, map shapes, and notes. Map navigation and mode
-selection stay personal. Concurrent edits to the same item ask the guest which edit
-to keep. Each participant should save a project file at the end.
+- **Places** lists every feature OpenStreetMap has tagged within a radius of a point, by
+  kind, through the public Overpass API.
+- **Street level** lists open Panoramax photos taken within about 150 m of a point, shows
+  them over the map, and links to the same point in Google Maps Street View. Mapillary is
+  searched too if you enter your own client token under More options.
+- **Draw** lets the drawing toolbar work on the map as well as on the photo.
+- **Sun** computes the sun's bearing and height for a place, date and local time with
+  SunCalc, draws the sun and shadow directions on the map, and lists the times on a date
+  (or across a year) when shadows point along a measured bearing. A rough sun height can be
+  estimated from two arrows drawn on the photo and used to narrow the search.
+- **Line of sight** gives the distance and bearing between an observer and a target, draws
+  the terrain profile between them from an open elevation model, says whether the terrain
+  blocks the view at a chosen eye and target height (with the Earth's curve and normal
+  refraction), and opens a 3D view with MapLibre GL: Mapterhorn terrain at true scale
+  (exaggeration 1.0), OpenFreeMap buildings extruded from OpenStreetMap heights or levels,
+  and the same street or satellite background as the 2D map. No token is needed.
+- **Road angles** finds junctions where roads meet at a chosen angle inside an area you draw.
 
-The app remains static: WebRTC connects the two browsers directly, using a public
-STUN lookup and manual codes. Both people must be online. A restricted network may
-block direct connections because this app has no TURN relay. The live project limit
-is 20 MB, with a 10 MB limit for newly uploaded images during a session. Sessions
-support two people and have no automatic persistence or reconnect. Remote edits
-clear local Undo history. The invite and reply codes can reveal network addresses;
-exchange them through a trusted channel. Shared files are validated and the open
-project is backed up before an import replaces it.
+Photos can be overlaid, scaled, rotated and annotated. Projects (photos, drawings, notes,
+map position) are saved to and opened from a single JSON file.
 
-**Pure static.** No backend, no build step, no bundler, no framework. Just
-`index.html` + `assets/`. All vendor libraries are self-hosted under `assets/vendor/`
-(the PeakFinder runtime script is the only external fetch, by design).
+## What the page contacts
 
-## Run / deploy
-- **Local testing** — use any plain static server (do **not** use a live-reload
-  server such as VS Code "Live Server"; it injects a reload snippet and will reload
-  the page on every file change):
-  ```bash
-  python3 -m http.server 8000    # open http://localhost:8000/
-  ```
-- **Deploy** — release only a clean, reviewed Git commit, then copy `index.html`,
-  `protractor.png`, and the `assets/` folder to your website's web root (or a
-  subfolder). Run `npm run release:check` first and configure the hosting headers in
-  [docs/production-deployment.md](docs/production-deployment.md).
+Photos, drawings and notes never leave the browser unless you save a project file.
+The map does fetch data, and each request reveals the area being viewed:
 
-## API keys (stored in the browser's localStorage, per-origin)
-- **Mapbox** token — required for Mapbox 3D Line-of-Sight mode and the elevation
-  overlay. Get one at https://account.mapbox.com/access-tokens/.
-- **Google Street View Embed API** key — required for the Google Street View
-  ground-imagery option.
+| Server | Why |
+| --- | --- |
+| `tile.openstreetmap.org` | Street map tiles |
+| `server.arcgisonline.com` (Esri) and `basemaps.cartocdn.com` (CARTO) | Satellite imagery and its labels |
+| `mt0`–`mt3.google.com` (Google) | Google satellite imagery, only when you choose that background. This is Google's unofficial tile endpoint rather than the Maps API, so it may stop working without notice |
+| `nominatim.openstreetmap.org` | The place search box |
+| `overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems` | Places and Road angles, tried in that order, each with its own 20 s limit |
+| `api.panoramax.xyz` and the Panoramax instance holding each photo | Street level |
+| `tiles.mapterhorn.com` | Elevation tiles for the Line of sight profile and 3D view |
+| `tiles.openfreemap.org` | Building shapes and heights in the 3D view |
+| `graph.mapillary.com` | Only with your Mapillary token |
 
-> ⚠️ Keys live in `localStorage` on whichever browser profile enters them. See
-> `docs/security-notes.md`.
+The Content-Security-Policy in `index.html` allows exactly these connections (the 3D view
+fetches the map tiles through `connect-src`, the 2D map loads them as images). Images may
+load from any HTTPS host because Panoramax photos are spread over federated servers. The
+shaded relief layer comes from Esri (`server.arcgisonline.com`). The Mapillary token is stored in `localStorage` for this origin only; see `docs/security-notes.md`.
 
-## Lint (local dev only; not deployed)
+## Known limits
+
+- Public Overpass servers are often busy. When all three fail, the status line names
+  each server and what went wrong.
+- Panoramax coverage is good in parts of Europe and patchy elsewhere.
+- The time zone offset in Sun mode is guessed from longitude; it must be checked,
+  including daylight saving time.
+- The sun height from photo arrows assumes a side-on view from far away and is wrong for
+  steep or oblique views.
+- Road angles can count a bend inside one road as a junction.
+- Map erase, cut and rotate are hidden because Undo and project files do not track them.
+- The terrain profile and 3D terrain use Mapterhorn at zoom 12, about 20 m per pixel, even
+  where Mapterhorn has finer data (parts of Europe). Small ridges are smoothed, and buildings
+  and trees are not reliably in the model, so "visible" means only that bare terrain does
+  not block the view. The profile follows a straight line in latitude and longitude, which
+  drifts from the great circle on lines of hundreds of kilometres.
+- 3D buildings exist only where OpenStreetMap has mapped them; without a height or level
+  count they are drawn with a default height chosen by OpenFreeMap's tiles.
+- The sightline in the 3D view is draped on the ground; the eye-level check is the profile.
+
+## Run
+
+Serve the repository root with any plain static server and open `/geolocator/`. Do not use
+a live-reload server, which reloads the page on every file change.
+
 ```bash
-npm run lint      # node scripts/check-js.js — syntax check every assets/js/*.js
-npm run check     # syntax + static production guards
-```
-This is a zero-dependency guard (just `node --check`). It catches parse-time
-regressions like duplicate `const` declarations. It needs no DOM and no server.
-
-## Browser support
-Targets modern Chromium/WebKit/Firefox. A one-time notice is shown in Firefox since
-some features behave better in Chromium-based browsers.
-
-## Project layout
-```
-index.html                 UI + inline handlers
-assets/css/styles.css      all styles
-assets/js/                 classic scripts (drawing-tools.js is the largest)
-assets/vendor/             self-hosted libs (Leaflet, Mapbox GL, Konva, Turf, ...)
-docs/                      design + security notes
-scripts/check-js.js        lint script (npm run lint)
-AUDIT-PLAN.md              bug audit + remediation tracker
-AGENTS.md                  guidance for AI agents / contributors
+python3 -m http.server 8000    # then open http://localhost:8000/geolocator/
 ```
 
-## Contributing / known issues
-See `AUDIT-PLAN.md` for the current bug audit and remediation status, and
-`AGENTS.md` for the conventions and commands any contributor (human or AI) should
-follow.
+The page links `../shared/toolkit.css`, so it must be served from inside the toolkit.
+
+## Checks
+
+```bash
+npm run check   # syntax check of every script, static guards, project save/load and sun tests
+npm run test:ui # drives the page in Chromium (Playwright dev dependency): drag, resize, zoom limits, save/load
+```
+
+`scripts/test-interactions.mjs` (`npm run test:ui`, after `npm install`) starts its own static
+server, stubs every external request, and checks that photos, notes and drawings keep their place
+while they are dragged, resized and rotated, at the minimum and maximum map zoom, across the
+antimeridian, through panel and window resizes, and through a save and load. It fails on any
+console error. It is kept out of `npm run check` so that one stays fast and dependency-free.
+
+`scripts/test-project-roundtrip.js` builds a project with every shape type, including
+dashed map shapes and shapes panned past 180 degrees, and validates it.
+`scripts/test-sun.js` checks the sun math against known values, and
+`scripts/test-los.js` checks the line-of-sight verdict. `check-project.js` also fails if
+Mapbox is referenced anywhere in the page, its scripts or its docs.
+
+## Layout
+
+```
+index.html                 markup and inline handlers
+assets/css/styles.css      layout only; tokens and components come from ../shared/toolkit.css
+assets/js/                 classic scripts; drawing-tools.js is the largest
+assets/vendor/             self-hosted libraries (Leaflet, Geoman, Konva, Turf, SunCalc, MapLibre GL)
+docs/                      deployment and security notes
+docs/dev/                  older audit tracker and agent notes, not part of the deployed page
+scripts/                   development checks (not deployed)
+```
+
+Report problems at https://github.com/kolenyo2099/geolocator.

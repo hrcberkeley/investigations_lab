@@ -141,7 +141,22 @@ export class VisualizationManager {
                 onMouseMove: this.handleMouseMove,
                 onClick: this.handleBackgroundClick,
                 onZoom: this.scheduleClusterLabelRefresh,
-                onSimulationTick: this.scheduleClusterLabelRefresh,
+                // The layout keeps spreading long after the timed fits in updateData(),
+                // which left every point off screen. Keep the camera on the layout
+                // while it settles, until the user zooms or pans themselves.
+                onSimulationTick: () => {
+                    this.scheduleClusterLabelRefresh();
+                    const now = performance.now();
+                    if (this._autoFit && this.nodes.length > 0 && now - (this._lastFit || 0) > 1500) {
+                        this._lastFit = now;
+                        this.graph?.fitView(400, 0.15);
+                    }
+                },
+                onSimulationEnd: () => {
+                    if (this._autoFit && this.nodes.length > 0) this.graph?.fitView(400, 0.15);
+                    this._autoFit = false;
+                },
+                onZoomStart: (_e, userDriven) => { if (userDriven) this._autoFit = false; },
             });
         }
         return this.graph;
@@ -207,6 +222,8 @@ export class VisualizationManager {
         // graph context is reused. Without this the simulation may have decayed to
         // alpha ≈ 0 and nodes would freeze in place.
         graph.store.alpha = 1;
+        this._autoFit = true;
+        this._lastFit = performance.now();
         this.requestRender();
 
         // Fit the camera AFTER the render frame has uploaded the new positions.
@@ -624,7 +641,7 @@ export class VisualizationManager {
         let prefix = '';
         if (node.type === 'user') prefix = '@';
         else if (node.type === 'hashtag') prefix = '#';
-        else if (node.type === 'location') prefix = '📍';
+        else if (node.type === 'location') prefix = '';
 
         const meta = node.type === 'user'
             ? `${node.verified ? 'Verified · ' : ''}${(node.followers || 0).toLocaleString()} followers`

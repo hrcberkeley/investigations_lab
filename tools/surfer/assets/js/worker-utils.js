@@ -68,7 +68,7 @@ export function createWorkerManager(url, { onError } = {}) {
       const alive = await pingWorker(activeWorker, 3000);
       if (alive) return activeWorker;
     }
-    console.log(`🔄 Creating fresh worker (${url})...`);
+    console.log(`Creating fresh worker (${url})...`);
     return create();
   }
 

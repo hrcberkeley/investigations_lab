@@ -63,7 +63,7 @@ function detectPlatform(post) {
 function extractHashtagsFromText(text) {
   if (!text) return [];
   // Match hashtags using regex: # followed by word characters
-  const matches = text.match(/#(\w+)/g) || [];
+  const matches = text.match(/#([\p{L}\p{N}_]+)/gu) || [];
   // Convert each match to normalized format with unique ID
   return matches.map((tag, idx) => ({
     id: `ig_${tag.substring(1)}_${idx}`,  // Remove # and create unique ID
@@ -243,11 +243,6 @@ function normalizePost(post) {
     if (!repost) {
       const rt = /^RT @([A-Za-z0-9_]+):/.exec(tweetLegacy.full_text || '');
       if (rt) repost = { kind: 'retweet', targetId: rt[1], targetName: rt[1] };
-    }
-
-    // Debug logging for entities
-    if (mentions.length > 0 || hashtags.length > 0) {
-      console.log(`Tweet ${tweet.rest_id}: ${mentions.length} mentions, ${hashtags.length} hashtags`);
     }
 
     // Create normalized structure with Twitter-specific mapping

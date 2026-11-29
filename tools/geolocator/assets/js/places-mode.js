@@ -65,12 +65,12 @@ function initFilters() {
     
     categoryDiv.innerHTML = `
       <div class="category-header">
-        <input type="checkbox" id="category_${categoryName}" checked onchange="toggleCategorySelection('${categoryName}')" class="category-checkbox">
-        <span class="category-name" onclick="toggleCategory('${categoryName}')">${categoryName}</span>
-        <span class="category-count">(${uniqueCategories.length})</span>
-        <span class="category-toggle" onclick="toggleCategory('${categoryName}')">▼</span>
+        <label><input type="checkbox" id="category_${categoryName}" checked onchange="toggleCategorySelection('${categoryName}')" class="category-checkbox">
+        <span class="category-name">${categoryName}</span></label>
+        <span class="category-count">${uniqueCategories.length}</span>
+        <button type="button" class="toggle-icon category-toggle" aria-expanded="false" aria-label="Show the keys in ${categoryName}" onclick="toggleCategory('${categoryName}')">+</button>
       </div>
-      <div class="category-items" id="category_${categoryName}">
+      <div class="category-items" id="items_${categoryName}" hidden>
         ${uniqueCategories.map(cat => `
           <div class="filter-item checked">
             <input type="checkbox" id="filter_${cat}" checked onchange="toggleFilter('${cat}')">
@@ -86,16 +86,11 @@ function initFilters() {
 }
 
 function toggleCategory(categoryName) {
-  const categoryItems = document.getElementById(`category_${categoryName}`);
+  const categoryItems = document.getElementById(`items_${categoryName}`);
   const toggle = categoryItems.previousElementSibling.querySelector('.category-toggle');
-  
-  if (categoryItems.style.display === 'none') {
-    categoryItems.style.display = 'block';
-    toggle.textContent = '▼';
-  } else {
-    categoryItems.style.display = 'none';
-    toggle.textContent = '▶';
-  }
+  categoryItems.hidden = !categoryItems.hidden;
+  toggle.textContent = categoryItems.hidden ? '+' : '−';
+  toggle.setAttribute('aria-expanded', String(!categoryItems.hidden));
 }
 
 function toggleCategorySelection(categoryName) {
@@ -210,12 +205,11 @@ function deselectAllFilters() {
 
 function updateFilterCount() {
   const countSpan = document.getElementById('filterCount');
-  if (countSpan) countSpan.textContent = `(${activeFilters.size}/${allOsmCategories.length})`;
+  if (countSpan) countSpan.textContent = `${activeFilters.size} of the ${allOsmCategories.length}`;
 }
 
 let mapMode = 'places';
 let currentView = '2d';
-let streetViewMarker = null;
 const mapCanvas = document.getElementById('mapCanvas');
 
 let placesMarkerVisible = false;
@@ -279,17 +273,9 @@ function detachPlacesMode() {
     map.removeLayer(circle);
   }
 
-  const summary = document.getElementById('summaryPanel');
-  const summaryToggle = document.getElementById('summaryToggle');
-  if (summary) summary.hidden = true;
-  if (summaryToggle) summaryToggle.hidden = true;
 }
 
 function restorePlacesMode() {
-  const summary = document.getElementById('summaryPanel');
-  const summaryToggle = document.getElementById('summaryToggle');
-  if (summary) summary.hidden = false;
-  if (summaryToggle) summaryToggle.hidden = false;
   if (placesClusterAttached && !map.hasLayer(cluster)) {
     map.addLayer(cluster);
   }
@@ -307,48 +293,10 @@ function restorePlacesMode() {
   placesCircleVisible = !!(circle && map.hasLayer(circle));
 }
 
-function detachGroundMode() {
-  const controls = document.getElementById('streetViewControls');
-  groundControlsWereVisible = controls.classList.contains('visible');
-  controls.classList.remove('visible');
-
-  if (streetViewMarker && streetViewMarker.marker && map.hasLayer(streetViewMarker.marker)) {
-    map.removeLayer(streetViewMarker.marker);
-    streetViewMarker.visible = true;
-  } else if (streetViewMarker) {
-    streetViewMarker.visible = false;
-  }
-
-  groundDetachedView = currentView;
-  if (currentView === 'streetview' && typeof backToMap === 'function') {
-    backToMap();
-    controls.classList.remove('visible');
-  }
-}
-
-function restoreGroundMode() {
-  const controls = document.getElementById('streetViewControls');
-
-  if (streetViewMarker && streetViewMarker.marker && streetViewMarker.visible) {
-    streetViewMarker.marker.addTo(map);
-    controls.classList.add('visible');
-    document.getElementById('status').textContent = 'Location selected - Choose a view option';
-  } else {
-    controls.classList.toggle('visible', groundControlsWereVisible);
-  }
-
-  if (groundDetachedView === 'streetview' && streetViewMarker && typeof showStreetView === 'function') {
-    showStreetView();
-  }
-
-  groundDetachedView = '2d';
-  groundControlsWereVisible = controls.classList.contains('visible');
-}
-
 function detachDrawMode() {
   drawDetachedView = currentView;
 
-  if (currentView === '3d' || currentView === 'peakfinder') {
+  if (currentView === '3d') {
     toggleMapView();
   }
 
@@ -375,6 +323,8 @@ function detachModeResources(mode) {
     detachPlacesMode();
   } else if (mode === 'ground') {
     detachGroundMode();
+  } else if (mode === 'sun') {
+    detachSunMode();
   } else if (mode === 'los') {
     if (typeof detachLOSMode === 'function') detachLOSMode();
   } else if (mode === 'angles') {
@@ -389,6 +339,8 @@ function restoreModeResources(mode) {
     restorePlacesMode();
   } else if (mode === 'ground') {
     restoreGroundMode();
+  } else if (mode === 'sun') {
+    restoreSunMode();
   } else if (mode === 'los') {
     if (typeof restoreLOSMode === 'function') restoreLOSMode();
   } else if (mode === 'angles') {
@@ -398,63 +350,41 @@ function restoreModeResources(mode) {
   }
 }
 
+const MAP_MODES = {
+  places: { button: 'placesMode', panel: 'placesControls', status: 'Click the map to search around a point.' },
+  ground: { button: 'groundMode', panel: 'groundControls', status: 'Click the map to look for street-level photos.' },
+  draw: { button: 'drawMode', panel: 'drawControls', status: 'Pick a tool under the photo, then draw on the map.' },
+  sun: { button: 'sunMode', panel: 'sunControls', status: 'Click the map to place the point for the sun.' },
+  los: { button: 'losMode', panel: 'losControls', status: '' },
+  angles: { button: 'anglesMode', panel: 'anglesControls', status: 'Draw an area with the polygon button on the map.' }
+};
+
 function setMapMode(mode) {
-  if (mode === mapMode) return;
+  if (mode === mapMode || !MAP_MODES[mode]) return;
 
-  const previousMode = mapMode;
-  detachModeResources(previousMode);
-
+  detachModeResources(mapMode);
   mapMode = mode;
 
-  document.getElementById('placesMode').classList.toggle('active', mode === 'places');
-  document.getElementById('groundMode').classList.toggle('active', mode === 'ground');
-  document.getElementById('drawMode').classList.toggle('active', mode === 'draw');
-  document.getElementById('losMode').classList.toggle('active', mode === 'los');
-  document.getElementById('anglesMode').classList.toggle('active', mode === 'angles');
-
-  document.getElementById('placesControls').style.display = mode === 'places' ? 'block' : 'none';
-  document.getElementById('groundControls').style.display = mode === 'ground' ? 'block' : 'none';
-  document.getElementById('anglesControls').style.display = mode === 'angles' ? 'block' : 'none';
-  document.getElementById('losControls').style.display = mode === 'los' ? 'block' : 'none';
+  Object.entries(MAP_MODES).forEach(([key, def]) => {
+    const button = document.getElementById(def.button);
+    button.classList.toggle('on', key === mode);
+    button.setAttribute('aria-pressed', String(key === mode));
+    document.getElementById(def.panel).hidden = key !== mode;
+  });
+  document.getElementById('status').textContent = MAP_MODES[mode].status;
 
   map.dragging.enable();
-
   const view3DCanvas = document.getElementById('view3DCanvas');
   if (view3DCanvas) view3DCanvas.classList.remove('active');
 
-  if (mode === 'places') {
-    document.getElementById('status').textContent = 'Click map to search places';
-
-    if (currentView === '3d' || currentView === 'peakfinder') {
-      toggleMapView();
-    }
-    if (currentView === 'streetview' && typeof backToMap === 'function') {
-      backToMap();
-    }
-  } else if (mode === 'ground') {
-    document.getElementById('status').textContent = 'Click map for ground view';
-  } else if (mode === 'draw') {
-    document.getElementById('status').textContent = 'Drawing mode active!';
-
-    if (currentView === '3d') {
-      view3DCanvas.classList.add('active');
-      setup3DViewCanvas();
-    } else {
-      if (currentView !== '2d' && typeof backToMap === 'function') backToMap();
-    }
-  } else if (mode === 'los') {
-    document.getElementById('status').textContent = 'Click point A (observer)';
-    loadMapboxToken();
+  if (mode === 'draw' && currentView === '3d') {
+    view3DCanvas.classList.add('active');
+    setup3DViewCanvas();
+  } else if (mode !== 'los' && currentView === '3d') {
+    toggleMapView();
+  }
+  if (mode === 'los') {
     updateLOSStatus();
-  } else if (mode === 'angles') {
-    document.getElementById('status').textContent = 'Draw polygon area to analyze intersections';
-
-    if (currentView === '3d' || currentView === 'peakfinder') {
-      toggleMapView();
-    }
-    if (currentView === 'streetview' && typeof backToMap === 'function') {
-      backToMap();
-    }
   }
 
   restoreModeResources(mode);
@@ -465,33 +395,24 @@ function toggleMapView() {
   const map2D = document.getElementById('map');
   const mapCanvas2D = document.getElementById('mapCanvas');
   const view3D = document.getElementById('view3DContainer');
-  const peakFinder = document.getElementById('peakFinderContainer');
   const view3DCanvasEl = document.getElementById('view3DCanvas');
   const toggleBtn = document.getElementById('viewToggleBtn');
   const infoBar = document.getElementById('viewInfoBar');
   
   if (currentView === '2d') {
-    if (losMode === 'peakfinder') {
-      currentView = 'peakfinder';
-      peakFinder.classList.add('active');
-    } else {
-      currentView = '3d';
-      view3D.classList.add('active');
-      if (mapMode === 'draw') {
-        view3DCanvasEl.classList.add('active');
-        setup3DViewCanvas();
-      }
+    currentView = '3d';
+    view3D.classList.add('active');
+    if (mapMode === 'draw') {
+      view3DCanvasEl.classList.add('active');
+      setup3DViewCanvas();
     }
     
     map2D.style.display = 'none';
     mapCanvas2D.style.display = 'none';
     map.dragging.enable();
     
-    toggleBtn.style.display = 'flex';
+    toggleBtn.hidden = false;
     infoBar.classList.add('visible');
-    
-    document.getElementById('viewToggleIcon').textContent = '🗺️';
-    document.getElementById('viewToggleText').textContent = 'Back to 2D Map';
     
     if (window.map3D && currentView === '3d') {
       setTimeout(() => {
@@ -504,9 +425,8 @@ function toggleMapView() {
     map2D.style.display = 'block';
     mapCanvas2D.style.display = 'block';
     view3D.classList.remove('active');
-    peakFinder.classList.remove('active');
     view3DCanvasEl.classList.remove('active');
-    toggleBtn.style.display = 'none';
+    toggleBtn.hidden = true;
     infoBar.classList.remove('visible');
 
     if (mapMode === 'draw') {
@@ -579,34 +499,16 @@ map.on('click', e => {
 
     circle = L.circle(e.latlng, {
       radius: +rSlider.value,
-      color: '#9D2235',
+      color: '#003262',
       weight: 2,
-      fillOpacity: 0.1
+      fillOpacity: 0.08
     }).addTo(map);
 
     scheduleOverpassQuery({ immediate: true });
-    
-    document.getElementById('streetViewControls').classList.remove('visible');
   } else if (mapMode === 'ground') {
-    if (streetViewMarker && streetViewMarker.marker) {
-      map.removeLayer(streetViewMarker.marker);
-      streetViewMarker.visible = false;
-    }
-
-    const marker = L.marker(e.latlng, {
-      icon: LeafletIconAssets.createIcon('blue')
-    }).addTo(map).bindPopup('Ground View Location').openPopup();
-    
-    streetViewMarker = {
-      lat: e.latlng.lat,
-      lng: e.latlng.lng,
-      marker: marker,
-      visible: true
-    };
-    
-    const controls = document.getElementById('streetViewControls');
-    controls.classList.add('visible');
-    document.getElementById('status').textContent = 'Location selected - Choose a view option';
+    handleGroundClick(e.latlng);
+  } else if (mapMode === 'sun') {
+    handleSunClick(e.latlng);
   } else if (mapMode === 'los') {
     handleLOSClick(e.latlng);
   }
@@ -622,7 +524,57 @@ function buildQuery(lat, lon, r) {
     parts.push(`rel(around:${r},${lat},${lon})["${k}"];`);
   });
   
-  return `[out:json][timeout:30];(${parts.join('')});out center tags;`;
+  return `[out:json][timeout:25];(${parts.join('')});out center tags;`;
+}
+
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter'
+];
+const OVERPASS_MIRROR_TIMEOUT_MS = 20000;
+
+// Tries each public Overpass server in turn, each with its own time limit, and
+// returns the parsed JSON from the first that answers with a complete result.
+// Throws an Error whose message names every server and what went wrong with it.
+async function overpassFetch(query, outerSignal) {
+  const failures = [];
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    if (outerSignal && outerSignal.aborted) throw new DOMException('Superseded', 'AbortError');
+    const host = new URL(endpoint).host;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), OVERPASS_MIRROR_TIMEOUT_MS);
+    const onOuterAbort = () => controller.abort();
+    if (outerSignal) outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        body: new URLSearchParams({ data: query }),
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        failures.push(`${host} answered ${res.status}${res.status === 429 || res.status >= 502 ? ' (busy)' : ''}`);
+        continue;
+      }
+      const data = await res.json();
+      if (!data || !Array.isArray(data.elements)) {
+        failures.push(`${host} sent an unreadable answer`);
+        continue;
+      }
+      if (data.remark && /runtime error|timed out|out of memory/i.test(data.remark)) {
+        failures.push(`${host} stopped the query early (${data.remark.slice(0, 120)})`);
+        continue;
+      }
+      return data;
+    } catch (error) {
+      if (outerSignal && outerSignal.aborted) throw new DOMException('Superseded', 'AbortError');
+      failures.push(error.name === 'AbortError' ? `${host} did not answer within ${OVERPASS_MIRROR_TIMEOUT_MS / 1000} seconds` : `${host} could not be reached`);
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
+    }
+  }
+  throw new Error(`No Overpass server gave a full answer: ${failures.join('; ')}. These public servers are often busy, so wait a minute and try again.`);
 }
 
 async function queryOverpass() {
@@ -635,79 +587,24 @@ async function queryOverpass() {
   overpassAbortController = new AbortController();
   const requestController = overpassAbortController;
   const requestId = ++overpassRequestCounter;
-  let timedOut = false;
-  const timeoutHandle = setTimeout(() => {
-    timedOut = true;
-    requestController.abort();
-  }, 30000);
 
   const {lat, lng} = pin.getLatLng();
   const radius = rSlider.value;
-  status.textContent = 'Querying OpenStreetMap...';
-  summaryPanel.classList.remove('visible');
+  status.textContent = 'Asking OpenStreetMap through Overpass. This can take up to a minute when the servers are busy.';
+  summaryPanel.hidden = true;
 
   try {
-    let res;
-    let errorText = 'No error details';
-    const endpoints = [
-      'https://lz4.overpass-api.de/api/interpreter',
-      'https://overpass-api.de/api/interpreter',
-      'https://overpass.kumi.systems/api/interpreter'
-    ];
-    
-    for (const endpoint of endpoints) {
-      try {
-        res = await fetch(endpoint, {
-          method: 'POST',
-          body: buildQuery(lat.toFixed(6), lng.toFixed(6), radius),
-          headers: {'Content-Type': 'text/plain'},
-          signal: requestController.signal
-        });
-        if (res.ok) break;
-        errorText = await res.text().catch(() => 'No error details');
-      } catch (e) {
-        if (e.name === 'AbortError') throw e;
-        errorText = e.message;
-      }
-    }
-    
-    if (!res || !res.ok) {
-      throw new Error(`Overpass API error (${res ? res.status : 'network'}): ${errorText.substring(0, 200)}`);
-    }
-    
-    const data = await res.json();
-    
-    if (!data || !Array.isArray(data.elements)) {
-      throw new Error('Invalid response format from Overpass API');
-    }
-
-    // Ignore stale responses if a newer request has already been issued.
-    if (requestId !== overpassRequestCounter) {
-      return;
-    }
-    
+    const data = await overpassFetch(buildQuery(lat.toFixed(6), lng.toFixed(6), radius), requestController.signal);
+    if (requestId !== overpassRequestCounter) return;
     allPlaces = data.elements;
-    
-    status.textContent = `Found ${allPlaces.length} places`;
+    status.textContent = `OpenStreetMap has ${allPlaces.length} tagged features within ${radius} m of the point.`;
     filterAndDrawPlaces();
-    
   } catch (err) {
-    if (requestId !== overpassRequestCounter) {
-      return;
-    }
-
+    if (requestId !== overpassRequestCounter || err.name === 'AbortError') return;
     console.error('Error querying Overpass API:', err);
-    if (err.name === 'AbortError' && timedOut) {
-      status.textContent = 'Request timed out - try a smaller search radius';
-    } else if (err.name === 'AbortError') {
-      // Superseded by a newer request; keep current UI state.
-      return;
-    } else {
-      status.textContent = `Failed to load data: ${err.message}`;
-    }
+    status.textContent = err.message;
     allPlaces = [];
   } finally {
-    clearTimeout(timeoutHandle);
     if (requestId === overpassRequestCounter) {
       overpassAbortController = null;
     }
@@ -722,7 +619,7 @@ function filterAndDrawPlaces() {
   
   drawElements(filtered);
   updateSummary(filtered);
-  summaryPanel.classList.add('visible');
+  summaryPanel.hidden = false;
 }
 
 function drawElements(els) {
@@ -803,12 +700,6 @@ function getMarkerColorKey(category) {
   return 'grey';
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
 function updateSummary(places) {
   document.getElementById('totalPlaces').textContent = places.length;
   
@@ -837,7 +728,7 @@ function updateSummary(places) {
     .slice(0, 15);
   
   if (sorted.length === 0) {
-    categoryList.innerHTML = '<p style="color:#999;font-size:.8rem;text-align:center;padding:.8rem">No places found</p>';
+    categoryList.innerHTML = '<p class="hint">No features of the selected kinds are mapped here. OpenStreetMap is often thin outside cities, so an empty result does not mean the place is empty.</p>';
   } else {
     sorted.forEach(([cat, placesList], index) => {
       const div = document.createElement('div');
@@ -850,13 +741,11 @@ function updateSummary(places) {
       header.className = 'category-header';
 
       const label = document.createElement('label');
-      label.style.cssText = 'display:flex;align-items:center;gap:.5rem;flex:1;cursor:pointer';
-      label.title = 'Show/Hide pins in this category';
+      label.title = 'Show or hide the pins of this kind';
 
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.checked = !hiddenSummaryCategories.has(cat);
-      checkbox.style.cursor = 'pointer';
       checkbox.addEventListener('change', () => toggleSummaryCategory(cat));
       label.appendChild(checkbox);
 
@@ -871,10 +760,13 @@ function updateSummary(places) {
       countSpan.textContent = String(placesList.length);
       header.appendChild(countSpan);
 
-      const toggleIcon = document.createElement('span');
+      const toggleIcon = document.createElement('button');
+      toggleIcon.type = 'button';
       toggleIcon.className = 'toggle-icon';
       toggleIcon.id = `icon-${categoryId}`;
-      toggleIcon.textContent = '▼';
+      toggleIcon.textContent = '+';
+      toggleIcon.setAttribute('aria-label', `List the places of kind ${cat}`);
+      toggleIcon.setAttribute('aria-expanded', 'false');
       toggleIcon.addEventListener('click', () => toggleCategoryDisplay(categoryId));
       header.appendChild(toggleIcon);
 
@@ -895,19 +787,11 @@ function updateSummary(places) {
           lon = place.center.lon;
         }
 
-        const item = document.createElement('div');
+        const item = document.createElement('button');
+        item.type = 'button';
         item.className = 'place-item';
         item.addEventListener('click', () => centerMapOnPlace(lat, lon, name));
-
-        const iconSpan = document.createElement('span');
-        iconSpan.className = 'icon';
-        iconSpan.textContent = '📍';
-        item.appendChild(iconSpan);
-
-        const textSpan = document.createElement('span');
-        textSpan.className = 'text';
-        textSpan.textContent = name;
-        item.appendChild(textSpan);
+        item.textContent = name;
 
         placesDiv.appendChild(item);
       });
@@ -922,8 +806,9 @@ function toggleCategoryDisplay(categoryId) {
   const placesDiv = document.getElementById(categoryId);
   const icon = document.getElementById(`icon-${categoryId}`);
   
-  placesDiv.classList.toggle('expanded');
-  icon.classList.toggle('expanded');
+  const open = placesDiv.classList.toggle('expanded');
+  icon.textContent = open ? '−' : '+';
+  icon.setAttribute('aria-expanded', String(open));
 }
 
 // Show/hide markers for a given summary category label (e.g., "amenity: cafe")

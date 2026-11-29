@@ -1,0 +1,209 @@
+id,text,language,topic
+T001,Un joven delantero del valle marcó dos goles en el partido de liga.,es,football
+T002,L'hôpital de la côte n'a plus de médicaments pour les enfants.,fr,health
+T003,Les supporters de la capitale ont fêté le but tardif dans le stade.,fr,football
+T004,Le match de football au nord a été reporté car la pelouse était abîmée.,fr,football
+T005,خسر سكان الشمال محاصيلهم عندما غمرت المياه الحقول.,ar,flood
+T006,بدأت حملة تطعيم في العيادات في أنحاء الساحل.,ar,health
+T007,Doctors in the valley treated dozens of cholera cases this week.,en,health
+T008,Heavy rain flooded homes in the capital overnight.,en,flood
+T009,Nurses in the north said patients were sleeping in hospital corridors.,en,health
+T010,تأجلت مباراة كرة القدم في الوادي بسبب تضرر أرض الملعب.,ar,football
+T011,Les observateurs de l'opposition ont signalé des bourrages d'urnes dans le nord.,fr,election
+T012,عقد المرشحون آخر تجمعاتهم الانتخابية في الساحل قبل التصويت.,ar,election
+T013,قطعت مياه الفيضان الطريق الرئيسي إلى المنطقة الحدودية.,ar,flood
+T014,The electoral commission delayed the results for the coast.,en,election
+T015,أجلت اللجنة الانتخابية إعلان النتائج في العاصمة.,ar,election
+T016,Les infirmières de la côte ont dit que des patients dormaient dans les couloirs de l'hôpital.,fr,health
+T017,Floodwater cut the main road to the capital.,en,flood
+T018,سجل مهاجم شاب من الساحل هدفين في مباراة الدوري.,ar,football
+T019,Doctors in the north treated dozens of cholera cases this week.,en,health
+T020,Une campagne de vaccination a commencé dans les cliniques de la région frontalière.,fr,health
+T021,The only health centre in the capital closed after its staff went unpaid.,en,health
+T022,The hospital in the coast ran out of medicine for children.,en,health
+T023,La participación en la costa fue menor que en las últimas elecciones presidenciales.,es,election
+T024,أقيل مدرب النادي من العاصمة بعد خمس هزائم.,ar,football
+T025,Los candidatos celebraron sus últimos mítines de campaña en la región fronteriza antes de la votación.,es,election
+T026,Les médecins du nord ont soigné des dizaines de cas de choléra cette semaine.,fr,health
+T027,نفدت أدوية الأطفال من المستشفى في المنطقة الحدودية.,ar,health
+T028,Las lluvias intensas inundaron viviendas en la costa durante la noche.,es,flood
+T029,Opposition observers reported ballot stuffing in the north.,en,election
+T030,Les supporters de la vallée ont fêté le but tardif dans le stade.,fr,football
+T031,El hospital del norte se quedó sin medicamentos para los niños.,es,health
+T032,Une campagne de vaccination a commencé dans les cliniques de la côte.,fr,health
+T033,El entrenador del club del valle fue despedido tras cinco derrotas.,es,football
+T034,Rescue teams used boats to reach villages in the border region after the storm.,en,flood
+T035,El agua de la inundación cortó la carretera principal hacia la región fronteriza.,es,flood
+T036,أغرقت الأمطار الغزيرة المنازل في المنطقة الحدودية خلال الليل.,ar,flood
+T037,خسر سكان العاصمة محاصيلهم عندما غمرت المياه الحقول.,ar,flood
+T038,El partido de fútbol en la región fronteriza se aplazó porque el césped estaba dañado.,es,football
+T039,فاض النهر وتم إجلاء العائلات في الشمال.,ar,flood
+T040,Les infirmières de la capitale ont dit que des patients dormaient dans les couloirs de l'hôpital.,fr,health
+T041,La participación en la capital fue menor que en las últimas elecciones presidenciales.,es,election
+T042,The hospital in the capital ran out of medicine for children.,en,health
+T043,The only health centre in the coast closed after its staff went unpaid.,en,health
+T044,فاز الفريق المحلي من المنطقة الحدودية بنهائي الكأس بركلات الترجيح.,ar,football
+T045,Les habitants de la vallée ont perdu leurs récoltes quand les champs ont été submergés.,fr,flood
+T046,Los observadores de la oposición denunciaron relleno de urnas en el valle.,es,election
+T047,فاض النهر وتم إجلاء العائلات في الوادي.,ar,flood
+T048,Los candidatos celebraron sus últimos mítines de campaña en el norte antes de la votación.,es,election
+T049,Nurses in the border region said patients were sleeping in hospital corridors.,en,health
+T050,Voters in the border region queued for hours at polling stations.,en,election
+T051,Le seul centre de santé de la vallée a fermé faute de salaires pour le personnel.,fr,health
+T052,Fans from the valley celebrated the late goal in the stadium.,en,football
+T053,احتفل المشجعون من العاصمة بالهدف المتأخر في الملعب.,ar,football
+T054,De fortes pluies ont inondé des maisons dans la côte pendant la nuit.,fr,flood
+T055,A vaccination campaign began in clinics across the north.,en,health
+T056,بدأت حملة تطعيم في العيادات في أنحاء العاصمة.,ar,health
+T057,Les habitants de la région frontalière ont perdu leurs récoltes quand les champs ont été submergés.,fr,flood
+T058,Les électeurs de la région frontalière ont fait la queue pendant des heures dans les bureaux de vote.,fr,election
+T059,Les supporters du nord ont fêté le but tardif dans le stade.,fr,football
+T060,عقد المرشحون آخر تجمعاتهم الانتخابية في الوادي قبل التصويت.,ar,election
+T061,Los votantes de la costa hicieron fila durante horas en los centros de votación.,es,election
+T062,Residents of the capital lost crops when the fields were submerged by flooding.,en,flood
+T063,Les habitants de la côte ont perdu leurs récoltes quand les champs ont été submergés.,fr,flood
+T064,نفدت أدوية الأطفال من المستشفى في الوادي.,ar,health
+T065,Comenzó una campaña de vacunación en las clínicas del valle.,es,health
+T066,Les observateurs de l'opposition ont signalé des bourrages d'urnes dans la capitale.,fr,election
+T067,El partido de fútbol en el norte se aplazó porque el césped estaba dañado.,es,football
+T068,خسر سكان الوادي محاصيلهم عندما غمرت المياه الحقول.,ar,flood
+T069,نفدت أدوية الأطفال من المستشفى في الساحل.,ar,health
+T070,عالج الأطباء في المنطقة الحدودية عشرات حالات الكوليرا هذا الأسبوع.,ar,health
+T071,The electoral commission delayed the results for the capital.,en,election
+T072,Los observadores de la oposición denunciaron relleno de urnas en la costa.,es,election
+T073,Les eaux de crue ont coupé la route principale vers la côte.,fr,flood
+T074,L'équipe locale de la capitale a gagné la finale de la coupe aux tirs au but.,fr,football
+T075,The home team from the valley won the cup final on penalties.,en,football
+T076,سجل مهاجم شاب من الشمال هدفين في مباراة الدوري.,ar,football
+T077,Los aficionados de la capital celebraron el gol tardío en el estadio.,es,football
+T078,Les candidats ont tenu leurs derniers meetings de campagne dans la vallée avant le scrutin.,fr,election
+T079,Les secouristes ont utilisé des bateaux pour atteindre les villages de la vallée après la tempête.,fr,flood
+T080,عقد المرشحون آخر تجمعاتهم الانتخابية في العاصمة قبل التصويت.,ar,election
+T081,Les habitants du nord ont perdu leurs récoltes quand les champs ont été submergés.,fr,flood
+T082,El río se desbordó y las familias del valle fueron evacuadas.,es,flood
+T083,فاز الفريق المحلي من الوادي بنهائي الكأس بركلات الترجيح.,ar,football
+T084,Los vecinos de la región fronteriza perdieron sus cosechas cuando los campos quedaron inundados.,es,flood
+T085,Le match de football à la région frontalière a été reporté car la pelouse était abîmée.,fr,football
+T086,Las lluvias intensas inundaron viviendas en la capital durante la noche.,es,flood
+T087,El hospital de la costa se quedó sin medicamentos para los niños.,es,health
+T088,Heavy rain flooded homes in the valley overnight.,en,flood
+T089,Floodwater cut the main road to the coast.,en,flood
+T090,Doctors in the border region treated dozens of cholera cases this week.,en,health
+T091,Los médicos de la capital atendieron decenas de casos de cólera esta semana.,es,health
+T092,Los observadores de la oposición denunciaron relleno de urnas en el norte.,es,election
+T093,أغلق المركز الصحي الوحيد في الساحل بعد أن لم يتقاض موظفوه رواتبهم.,ar,health
+T094,استخدمت فرق الإنقاذ القوارب للوصول إلى القرى في المنطقة الحدودية بعد العاصفة.,ar,flood
+T095,سجل مهاجم شاب من العاصمة هدفين في مباراة الدوري.,ar,football
+T096,Candidates held final campaign rallies in the north before the vote.,en,election
+T097,El equipo local de la capital ganó la final de copa en los penaltis.,es,football
+T098,La commission électorale a retardé les résultats pour la vallée.,fr,election
+T099,El río se desbordó y las familias de la costa fueron evacuadas.,es,flood
+T100,Les candidats ont tenu leurs derniers meetings de campagne dans la capitale avant le scrutin.,fr,election
+T101,A vaccination campaign began in clinics across the valley.,en,health
+T102,La participación en la región fronteriza fue menor que en las últimas elecciones presidenciales.,es,election
+T103,Los vecinos del norte perdieron sus cosechas cuando los campos quedaron inundados.,es,flood
+T104,Residents of the north lost crops when the fields were submerged by flooding.,en,flood
+T105,Los vecinos de la costa perdieron sus cosechas cuando los campos quedaron inundados.,es,flood
+T106,El único centro de salud del norte cerró porque su personal no cobraba.,es,health
+T107,Les médecins de la capitale ont soigné des dizaines de cas de choléra cette semaine.,fr,health
+T108,تأجلت مباراة كرة القدم في المنطقة الحدودية بسبب تضرر أرض الملعب.,ar,football
+T109,Floodwater cut the main road to the valley.,en,flood
+T110,عقد المرشحون آخر تجمعاتهم الانتخابية في المنطقة الحدودية قبل التصويت.,ar,election
+T111,بدأت حملة تطعيم في العيادات في أنحاء الوادي.,ar,health
+T112,Turnout in the valley was lower than in the last presidential election.,en,election
+T113,The coach of the club from the capital was sacked after five defeats.,en,football
+T114,Un joven delantero de la región fronteriza marcó dos goles en el partido de liga.,es,football
+T115,A young striker from the north scored twice in the league match.,en,football
+T116,The river burst its banks and families in the border region were evacuated.,en,flood
+T117,The football match in the capital was postponed because the pitch was damaged.,en,football
+T118,Les électeurs de la côte ont fait la queue pendant des heures dans les bureaux de vote.,fr,election
+T119,كانت نسبة المشاركة في الوادي أقل من الانتخابات الرئاسية الماضية.,ar,election
+T120,Candidates held final campaign rallies in the coast before the vote.,en,election
+T121,Los vecinos del valle perdieron sus cosechas cuando los campos quedaron inundados.,es,flood
+T122,A vaccination campaign began in clinics across the coast.,en,health
+T123,A young striker from the border region scored twice in the league match.,en,football
+T124,Los equipos de rescate usaron botes para llegar a las aldeas del norte tras la tormenta.,es,flood
+T125,أجلت اللجنة الانتخابية إعلان النتائج في الشمال.,ar,election
+T126,قالت الممرضات في المنطقة الحدودية إن المرضى ينامون في ممرات المستشفى.,ar,health
+T127,أجلت اللجنة الانتخابية إعلان النتائج في الوادي.,ar,election
+T128,عقد المرشحون آخر تجمعاتهم الانتخابية في الشمال قبل التصويت.,ar,election
+T129,De fortes pluies ont inondé des maisons dans la capitale pendant la nuit.,fr,flood
+T130,L'équipe locale du nord a gagné la finale de la coupe aux tirs au but.,fr,football
+T131,بدأت حملة تطعيم في العيادات في أنحاء المنطقة الحدودية.,ar,health
+T132,L'équipe locale de la côte a gagné la finale de la coupe aux tirs au but.,fr,football
+T133,Floodwater cut the main road to the north.,en,flood
+T134,فاز الفريق المحلي من الشمال بنهائي الكأس بركلات الترجيح.,ar,football
+T135,Un jeune attaquant du nord a marqué deux buts lors du match de championnat.,fr,football
+T136,La commission électorale a retardé les résultats pour le nord.,fr,election
+T137,قطعت مياه الفيضان الطريق الرئيسي إلى الوادي.,ar,flood
+T138,عالج الأطباء في الساحل عشرات حالات الكوليرا هذا الأسبوع.,ar,health
+T139,Fans from the border region celebrated the late goal in the stadium.,en,football
+T140,Un jeune attaquant de la capitale a marqué deux buts lors du match de championnat.,fr,football
+T141,Voters in the coast queued for hours at polling stations.,en,election
+T142,Los equipos de rescate usaron botes para llegar a las aldeas de la costa tras la tormenta.,es,flood
+T143,El equipo local del valle ganó la final de copa en los penaltis.,es,football
+T144,Les observateurs de l'opposition ont signalé des bourrages d'urnes dans la côte.,fr,election
+T145,Nurses in the coast said patients were sleeping in hospital corridors.,en,health
+T146,احتفل المشجعون من الوادي بالهدف المتأخر في الملعب.,ar,football
+T147,Fans from the north celebrated the late goal in the stadium.,en,football
+T148,Un joven delantero de la capital marcó dos goles en el partido de liga.,es,football
+T149,Los médicos del norte atendieron decenas de casos de cólera esta semana.,es,health
+T150,La participación en el norte fue menor que en las últimas elecciones presidenciales.,es,election
+T151,عالج الأطباء في الشمال عشرات حالات الكوليرا هذا الأسبوع.,ar,health
+T152,Heavy rain flooded homes in the border region overnight.,en,flood
+T153,The coach of the club from the valley was sacked after five defeats.,en,football
+T154,Los médicos del valle atendieron decenas de casos de cólera esta semana.,es,health
+T155,El partido de fútbol en la costa se aplazó porque el césped estaba dañado.,es,football
+T156,قطعت مياه الفيضان الطريق الرئيسي إلى الشمال.,ar,flood
+T157,Voters in the capital queued for hours at polling stations.,en,election
+T158,أجلت اللجنة الانتخابية إعلان النتائج في المنطقة الحدودية.,ar,election
+T159,The electoral commission delayed the results for the border region.,en,election
+T160,استخدمت فرق الإنقاذ القوارب للوصول إلى القرى في الوادي بعد العاصفة.,ar,flood
+T161,The home team from the north won the cup final on penalties.,en,football
+T162,A young striker from the valley scored twice in the league match.,en,football
+T163,La commission électorale a retardé les résultats pour la région frontalière.,fr,election
+T164,El único centro de salud de la costa cerró porque su personal no cobraba.,es,health
+T165,Les médecins de la région frontalière ont soigné des dizaines de cas de choléra cette semaine.,fr,health
+T166,Le seul centre de santé de la région frontalière a fermé faute de salaires pour le personnel.,fr,health
+T167,Candidates held final campaign rallies in the border region before the vote.,en,election
+T168,اصطف الناخبون في العاصمة لساعات أمام مراكز الاقتراع.,ar,election
+T169,استخدمت فرق الإنقاذ القوارب للوصول إلى القرى في الساحل بعد العاصفة.,ar,flood
+T170,فاز الفريق المحلي من الساحل بنهائي الكأس بركلات الترجيح.,ar,football
+T171,L'entraîneur du club de la côte a été limogé après cinq défaites.,fr,football
+T172,La comisión electoral retrasó los resultados del valle.,es,election
+T173,Los equipos de rescate usaron botes para llegar a las aldeas de la capital tras la tormenta.,es,flood
+T174,The coach of the club from the border region was sacked after five defeats.,en,football
+T175,Los candidatos celebraron sus últimos mítines de campaña en el valle antes de la votación.,es,election
+T176,El partido de fútbol en la capital se aplazó porque el césped estaba dañado.,es,football
+T177,Rescue teams used boats to reach villages in the coast after the storm.,en,flood
+T178,L'hôpital de la vallée n'a plus de médicaments pour les enfants.,fr,health
+T179,Un joven delantero de la costa marcó dos goles en el partido de liga.,es,football
+T180,La rivière a débordé et les familles de la région frontalière ont été évacuées.,fr,flood
+T181,كانت نسبة المشاركة في العاصمة أقل من الانتخابات الرئاسية الماضية.,ar,election
+T182,Une campagne de vaccination a commencé dans les cliniques de la vallée.,fr,health
+T183,Opposition observers reported ballot stuffing in the capital.,en,election
+T184,Heavy rain flooded homes in the coast overnight.,en,flood
+T185,Les infirmières du nord ont dit que des patients dormaient dans les couloirs de l'hôpital.,fr,health
+T186,أغرقت الأمطار الغزيرة المنازل في الوادي خلال الليل.,ar,flood
+T187,El entrenador del club de la costa fue despedido tras cinco derrotas.,es,football
+T188,سجل مهاجم شاب من المنطقة الحدودية هدفين في مباراة الدوري.,ar,football
+T189,La comisión electoral retrasó los resultados de la capital.,es,election
+T190,L'entraîneur du club de la vallée a été limogé après cinq défaites.,fr,football
+T191,Les électeurs de la vallée ont fait la queue pendant des heures dans les bureaux de vote.,fr,election
+T192,L'équipe locale de la région frontalière a gagné la finale de la coupe aux tirs au but.,fr,football
+T193,La rivière a débordé et les familles de la côte ont été évacuées.,fr,flood
+T194,De fortes pluies ont inondé des maisons dans le nord pendant la nuit.,fr,flood
+T195,Los vecinos de la capital perdieron sus cosechas cuando los campos quedaron inundados.,es,flood
+T196,Les observateurs de l'opposition ont signalé des bourrages d'urnes dans la vallée.,fr,election
+T197,Las enfermeras del norte dijeron que los pacientes dormían en los pasillos del hospital.,es,health
+T198,El hospital de la región fronteriza se quedó sin medicamentos para los niños.,es,health
+T199,Comenzó una campaña de vacunación en las clínicas de la capital.,es,health
+T200,El hospital de la capital se quedó sin medicamentos para los niños.,es,health
+T201,Les secouristes ont utilisé des bateaux pour atteindre les villages de la région frontalière après la tempête.,fr,flood
+T202,Les habitants de la capitale ont perdu leurs récoltes quand les champs ont été submergés.,fr,flood
+T203,Las enfermeras del valle dijeron que los pacientes dormían en los pasillos del hospital.,es,health
+T204,اصطف الناخبون في الساحل لساعات أمام مراكز الاقتراع.,ar,election
+T205,بدأت حملة تطعيم في العيادات في أنحاء الشمال.,ar,health
+T206,La participation dans la vallée a été plus faible qu'à la dernière élection présidentielle.,fr,election
+T207,Opposition observers reported ballot stuffing in the coast.,en,election
+T208,The football match in the valley was postponed because the pitch was damaged.,en,football

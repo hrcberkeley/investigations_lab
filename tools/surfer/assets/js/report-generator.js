@@ -3,6 +3,7 @@
  * Generates HTML and CSV reports for CIB investigation results.
  */
 import { safeMax, safeMin, escapeHtml } from './utils.js';
+import { FLAG_RULE_TEXT } from './cib-algorithms.js';
 
 function safeJsonForScript(value) {
   return JSON.stringify(value)
@@ -15,8 +16,18 @@ function safeJsonForScript(value) {
 // =========================
 // HTML Report Generation
 // =========================
+/** Read the vendored cosmos.gl bundle as base64, for embedding in a report. */
+export async function loadCosmosModuleB64() {
+  const res = await fetch(new URL('./vendor/cosmos-graph-2.5.0.js', import.meta.url));
+  if (!res.ok) throw new Error(`Could not read the vendored cosmos.gl bundle (${res.status})`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
 export function generateInvestigationReport(cibDetection, filteredData, params, staticInfo, graphData) {
-  const { timestamp, platformText, thresholdText, timeWindowText, networkSnapshotUrl } = staticInfo;
+  const { timestamp, platformText, thresholdText, timeWindowText, networkSnapshotUrl, cosmosModuleB64 } = staticInfo;
 
   // Calculate statistics
   const totalSuspicious = cibDetection.suspiciousUsers.size;
@@ -52,7 +63,7 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CIB Investigation Report - ${escapeHtml(timestamp)}</title>
+  <title>Coordination signals report, ${escapeHtml(timestamp)}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { 
@@ -98,9 +109,9 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
     .warning-box { background: #fef3c7; border: 2px solid #f59e0b; padding: 1rem; border-radius: 8px; margin: 1rem 0; }
     .warning-box strong { color: #92400e; }
     .footer { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid #e5e7eb; text-align: center; color: #6b7280; font-size: 0.875rem; }
-    .key-findings { background: #fee2e2; border-left: 4px solid #dc2626; padding: 1rem; margin: 1rem 0; }
+    .key-findings { background: #f3f6fa; border-left: 4px solid #003262; padding: 1rem; margin: 1rem 0; }
     .key-findings ul { margin-left: 1.5rem; margin-top: 0.5rem; }
-    .key-findings li { margin: 0.5rem 0; color: #7f1d1d; }
+    .key-findings li { margin: 0.5rem 0; color: #0b1f3a; }
     ul.reasons { list-style: disc; margin-left: 1.5rem; font-size: 0.875rem; color: #4b5563; }
     ul.reasons li { margin: 0.25rem 0; }
     .params-box { background: #f3f4f6; padding: 1rem; border-radius: 8px; font-size: 0.875rem; }
@@ -111,110 +122,81 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
 <body>
   <div class="container">
     <div class="header">
-      <h1>🛡️ Coordinated Inauthentic Behavior Investigation Report</h1>
-      <div class="subtitle">Generated: ${escapeHtml(timestamp)} | Tool: SchuimSurfer | Platform: ${escapeHtml(platformText)}</div>
+      <h1>Coordination signals report</h1>
+      <div class="subtitle">Made with Zeeschuim Surfer on ${escapeHtml(timestamp)} from ${escapeHtml(platformText)}</div>
     </div>
 
     <div class="section">
       <h2>Executive Summary</h2>
       <div class="summary-grid">
         <div class="stat-box">
-          <div class="stat-label">Total Posts Analyzed</div>
+          <div class="stat-label">Posts analysed</div>
           <div class="stat-value">${totalPosts.toLocaleString()}</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label">Unique Users</div>
+          <div class="stat-label">Accounts</div>
           <div class="stat-value">${uniqueUsers.toLocaleString()}</div>
         </div>
         <div class="stat-box critical">
-          <div class="stat-label">Suspicious Accounts</div>
+          <div class="stat-label">Flagged accounts</div>
           <div class="stat-value">${totalSuspicious}</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label">Suspicion Rate</div>
+          <div class="stat-label">Share of accounts flagged</div>
           <div class="stat-value">${suspicionRate}%</div>
         </div>
       </div>
 
       <div class="summary-grid">
         <div class="stat-box critical">
-          <div class="stat-label">Critical Risk (86-100)</div>
+          <div class="stat-label">Score 86 to 100</div>
           <div class="stat-value">${critical}</div>
         </div>
         <div class="stat-box high">
-          <div class="stat-label">High Risk (61-85)</div>
+          <div class="stat-label">Score 61 to 85</div>
           <div class="stat-value">${high}</div>
         </div>
         <div class="stat-box medium">
-          <div class="stat-label">Medium Risk (31-60)</div>
+          <div class="stat-label">Score 31 to 60</div>
           <div class="stat-value">${medium}</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label">Low Risk (0-30)</div>
+          <div class="stat-label">Score 0 to 30</div>
           <div class="stat-value">${low}</div>
         </div>
       </div>
 
       <p><strong>Data Range:</strong> ${escapeHtml(minDate)} to ${escapeHtml(maxDate)}</p>
-      <p><strong>CIB Sensitivity Level:</strong> ${escapeHtml(thresholdText || 'N/A')}</p>
+      <p><strong>Strictness:</strong> ${escapeHtml(thresholdText || 'N/A')}</p>
     </div>
 
     <div class="section">
-      <h2>Key Findings</h2>
+      <h2>Key findings</h2>
+      <p class="lead-note">These are signals to investigate, not proof of coordination. Fan communities, newsrooms and volunteer campaigns also act together. Read the posts of each account before drawing conclusions.</p>
+      <p class="lead-note">${escapeHtml(FLAG_RULE_TEXT)}</p>
       <div class="key-findings">
-        <strong style="color: #991b1b;">⚠️ Primary Concerns:</strong>
+        <strong>Acting together (strongest signals)</strong>
         <ul>
-          ${critical > 0 ? `<li><strong>${critical} accounts</strong> flagged as <strong>CRITICAL RISK</strong> - Multiple indicators suggest coordinated inauthentic behavior</li>` : ''}
-          ${high > 0 ? `<li><strong>${high} accounts</strong> flagged as <strong>HIGH RISK</strong> - Strong evidence of coordination</li>` : ''}
-          ${cibDetection.indicators.synchronized > 0 ? `<li><strong>Synchronized posting detected:</strong> ${cibDetection.indicators.synchronized} account pairs posting within narrow time windows</li>` : ''}
-          ${cibDetection.indicators.identicalHashtags > 0 ? `<li><strong>Coordinated hashtag usage:</strong> ${cibDetection.indicators.identicalHashtags} users sharing rare hashtag combinations</li>` : ''}
-          ${cibDetection.indicators.similarUsernames > 0 ? `<li><strong>Username pattern matching:</strong> ${cibDetection.indicators.similarUsernames} users with similar account names</li>` : ''}
-          ${cibDetection.indicators.accountCreationClusters > 0 ? `<li><strong>Bot farm indicators:</strong> ${cibDetection.indicators.accountCreationClusters} clusters of accounts created simultaneously</li>` : ''}
-          ${cibDetection.indicators.semanticDuplicates > 0 ? `<li><strong>AI-detected coordination:</strong> ${cibDetection.indicators.semanticDuplicates} pairs of semantically similar captions</li>` : ''}
+          <li><strong>${(cibDetection.indicators.coActionAccounts || 0).toLocaleString()} accounts</strong> in ${cibDetection.indicators.coActionGroups || 0} groups posted in sync, shared the same rare links or reposted the same accounts within the time window (${escapeHtml(timeWindowText || '')}).</li>
+          <li>Synchronized posting: ${cibDetection.indicators.synchronized || 0} account pairs.</li>
+          <li>Shared rare links: ${cibDetection.indicators.urlCoverage === 0 ? 'no links in this data' : (cibDetection.indicators.urlCoshare || 0) + ' links'}.</li>
+          <li>Reposting the same accounts: ${cibDetection.indicators.repostCoverage === 0 ? 'no reposts in this data' : (cibDetection.indicators.repost || 0) + ' amplified accounts'}.</li>
         </ul>
       </div>
     </div>
 
     <div class="section">
-      <h2>Detection Indicators Summary</h2>
+      <h2>Weaker signals</h2>
       <div class="indicator-grid">
-        <div class="indicator-box">
-          <strong>⏱️ Synchronized Posting</strong>
-          ${cibDetection.indicators.synchronized || 0} account pairs detected
-        </div>
-        <div class="indicator-box">
-          <strong>🏷️ Rare Hashtag Combos</strong>
-          ${cibDetection.indicators.identicalHashtags || 0} users flagged
-        </div>
-        <div class="indicator-box">
-          <strong>👤 Similar Usernames</strong>
-          ${cibDetection.indicators.similarUsernames || 0} users flagged
-        </div>
-        <div class="indicator-box">
-          <strong>📈 High Volume Posting</strong>
-          ${cibDetection.indicators.highVolume || 0} users flagged
-        </div>
-        ${cibDetection.indicators.semanticDuplicates ? `
-        <div class="indicator-box">
-          <strong>🤖 Semantic Duplicates (AI)</strong>
-          ${cibDetection.indicators.semanticDuplicates} pairs detected
-        </div>` : ''}
-        ${cibDetection.indicators.temporalBursts ? `
-        <div class="indicator-box">
-          <strong>💥 Temporal Bursts</strong>
-          ${cibDetection.indicators.temporalBursts} users flagged
-        </div>` : ''}
-        ${cibDetection.indicators.templateCaptions ? `
-        <div class="indicator-box">
-          <strong>📝 Template Captions</strong>
-          ${cibDetection.indicators.templateCaptions} pairs detected
-        </div>` : ''}
-        ${cibDetection.indicators.accountCreationClusters ? `
-        <div class="indicator-box">
-          <strong>🏭 Account Creation Clusters</strong>
-          ${cibDetection.indicators.accountCreationClusters} clusters detected
-        </div>` : ''}
+        <div class="indicator-box"><strong>Posting bursts</strong>${cibDetection.indicators.temporalBursts || 0} accounts</div>
+        <div class="indicator-box"><strong>Unusually many posts</strong>${cibDetection.indicators.highVolume || 0} accounts</div>
+        <div class="indicator-box"><strong>Accounts created together</strong>${cibDetection.indicators.accountCreationClusters || 0} clusters</div>
+        <div class="indicator-box"><strong>Rare hashtag combinations (context only)</strong>${cibDetection.indicators.identicalHashtags || 0} accounts</div>
+        <div class="indicator-box"><strong>Similar usernames</strong>${cibDetection.indicators.similarUsernames || 0} accounts</div>
+        <div class="indicator-box"><strong>Near-identical meaning (secondary)</strong>${cibDetection.indicators.semanticDuplicates || 0} caption pairs</div>
+        <div class="indicator-box"><strong>Same template (secondary)</strong>${cibDetection.indicators.templateCaptions || 0} caption pairs</div>
       </div>
+      <p>Text similarity is secondary: a group can have a language model reword every post, and unrelated people quoting the same news write alike.</p>
     </div>
 
     <div class="section">
@@ -336,7 +318,9 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
       </div>
 
       <script type="module">
-        import { Graph } from 'https://unpkg.com/@cosmos.gl/graph@2.5.0/dist/index.js?module';
+        // cosmos.gl 2.5.0 is embedded below (base64) so the report opens offline
+        // and contacts no server.
+        const { Graph } = await import('data:text/javascript;base64,${cosmosModuleB64 || ''}');
 
         (function() {
           const graphData = ${graphDataJson};
@@ -483,7 +467,7 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
               let prefix = '';
               if (node.type === 'user') prefix = '@';
               else if (node.type === 'hashtag') prefix = '#';
-              else if (node.type === 'location') prefix = '📍';
+              else if (node.type === 'location') prefix = '';
 
               const deg = node.degree || 0;
               const meta = node.type === 'user'
@@ -533,14 +517,14 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
             let prefix = '';
             if (node.type === 'user') prefix = '@';
             else if (node.type === 'hashtag') prefix = '#';
-            else if (node.type === 'location') prefix = '📍';
+            else if (node.type === 'location') prefix = '';
             modalTitle.textContent = \`\${prefix}\${node.label || node.id}\`;
 
             let cibSection = '';
             if (node.suspicious && node.cibReasons && node.cibReasons.length > 0) {
               cibSection = \`
                 <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:0.75rem; margin-bottom:1rem;">
-                  <div style="font-weight:700; color:#991b1b; margin-bottom:0.5rem;">⚠️ CIB Risk: \${node.cibScore || 0}/100</div>
+                  <div style="font-weight:700; color:#991b1b; margin-bottom:0.5rem;">Coordination score: \${node.cibScore || 0}/100</div>
                   <div style="font-size:0.875rem; color:#7f1d1d;">
                     <strong>Reasons:</strong>
                     <ul style="margin:0.5rem 0 0 1.5rem; list-style:disc;">
@@ -722,7 +706,7 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
     </div>
 
     <div class="section">
-      <h2>Top ${Math.min(20, topOffenders.length)} Suspicious Accounts</h2>
+      <h2>Top ${Math.min(20, topOffenders.length)} flagged accounts</h2>
       <table>
         <thead>
           <tr>
@@ -823,12 +807,11 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
 
     <div class="section">
       <div class="warning-box">
-        <strong>⚠️ Important Disclaimer:</strong>
+        <strong>Read this before using the findings</strong>
         <p style="margin-top: 0.5rem;">
-          This report presents <strong>behavioral indicators</strong>, not definitive proof of inauthentic activity. 
-          Legitimate activism, coordinated campaigns, fan communities, and event promotion can trigger these signals. 
-          <strong>Always verify findings manually</strong> and consider contextual factors before drawing conclusions.
-          Multiple indicators increase confidence, but human judgment is essential for accurate assessment.
+          This report lists signals to investigate, not proof of coordination or of inauthentic activity.
+          Activism, campaigns with volunteers, fan communities and people reacting to the same news all trigger them.
+          Check every flagged account by reading its posts, and do not publish a name on the strength of a score alone.
         </p>
       </div>
     </div>
@@ -847,7 +830,7 @@ export function generateInvestigationReport(cibDetection, filteredData, params, 
     </div>
 
     <div class="footer">
-      <p><strong>Generated by SchuimSurfer</strong> - Social Media Network Analysis & CIB Detection Tool</p>
+      <p><strong>Made with Zeeschuim Surfer</strong>, HRI Lab toolkit. The file was analysed in a browser and opens offline.</p>
       <p>Report generated: ${escapeHtml(timestamp)}</p>
       <p style="margin-top: 1rem; font-size: 0.75rem; color: #9ca3af;">
         This is an automated analysis report. All findings should be verified by qualified investigators.

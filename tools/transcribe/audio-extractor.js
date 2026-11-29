@@ -1,40 +1,131 @@
 /**
- * audio-extractor.js
- * ──────────────────────────────────────────────────────────────────────────
- * Streaming audio extraction for MP4-family containers (mp4 / m4a / mov).
+ * audio-extractor.js: turns a media file into 16 kHz mono windows for Whisper.
  *
- * The whole point: a 2-hour interview decoded to 16 kHz mono PCM is ~460 MB
- * held in RAM at once. That's what crashes tabs. Instead we:
+ * Two paths, chosen by canStream():
+ *   - MP4 family (mp4, m4a, mov) with WebCodecs: demux with mp4box.js, decode
+ *     two minutes at a time, so decoded audio is never held in full. The
+ *     encoded audio track is still read into memory (tens of MB per hour).
+ *   - Everything else (WAV, MP3, OGG, FLAC, WebM, MKV): decodeAudioData on the
+ *     whole file, which holds the file plus about 230 MB per hour of audio.
+ *     wholeFileWindows() then hands it out in the same two-minute windows.
+ * If streaming throws, the caller retries with the whole-file path.
  *
- *   1. Demux the container with mp4box.js → encoded audio packets only
- *      (tens of MB, not hundreds).
- *   2. Decode packets in time-bounded batches with WebCodecs AudioDecoder.
- *   3. Resample each batch to 16 kHz mono and YIELD it as one window.
- *   4. The caller transcribes the window, then asks for the next one — which
- *      is when we decode the next batch. Decoded PCM is never held in full.
+ * Known limitation: windows do not overlap, so a word that lands exactly on a
+ * two-minute boundary can be split or dropped.
  *
- * This is an OPTIMISATION with a guaranteed fallback: if anything here throws
- * (import fails, codec unsupported, weird container), the caller catches it
- * and runs the plain full-file decodeAudioData() path instead.
- *
- * Known limitation: windows are processed independently with no overlap, so a
- * word landing exactly on a 2-minute boundary can be split. Acceptable for v1.
- * ──────────────────────────────────────────────────────────────────────────
+ * gateSilence() is the hallucination guard: it removes long quiet stretches
+ * before a window reaches Whisper, and returns a map to put timestamps back.
  */
 
 const MP4BOX_URL = 'https://cdn.jsdelivr.net/npm/mp4box@0.5.2/+esm';
 const TARGET_RATE = 16000;
+export const WINDOW_SECONDS = 120;
 
-/**
- * Can we stream this file? Requires WebCodecs + an MP4-family container.
- * Everything else (WAV, MP3, OGG, FLAC, WebM) uses the full-decode fallback.
- */
+const STREAMABLE = /\.(mp4|m4a|m4v|mov)$/i;
+export const MEDIA_EXT = /\.(mp3|wav|m4a|m4v|aac|flac|ogg|oga|opus|webm|mp4|mov|mkv|wma|aiff?)$/i;
+
 export function canStream(file) {
     if (typeof AudioDecoder === 'undefined') return false;
     const t = (file.type || '').toLowerCase();
-    const n = (file.name || '').toLowerCase();
-    return t.includes('mp4') || t.includes('m4a') || t.includes('quicktime')
-        || n.endsWith('.mp4') || n.endsWith('.m4a') || n.endsWith('.mov');
+    return t.includes('mp4') || t.includes('m4a') || t.includes('quicktime') || STREAMABLE.test(file.name || '');
+}
+
+/** Rough peak memory, in bytes, of the whole-file path for this file. */
+export function wholeFileBytes(file, durationSec) {
+    return file.size + (durationSec || 0) * TARGET_RATE * 4 * 2;   // file + stereo-at-16k decode
+}
+
+/** Decode the whole file, then yield it in the same shape as streamAudioWindows. */
+export async function* wholeFileWindows(file, opts = {}) {
+    const windowSeconds = opts.windowSeconds ?? WINDOW_SECONDS;
+    opts.onStage?.('Decoding the whole file');
+    const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: TARGET_RATE });
+    let mono;
+    try {
+        const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+        mono = buf.getChannelData(0);
+        if (buf.numberOfChannels > 1) {
+            const R = buf.getChannelData(1), m = new Float32Array(mono.length);
+            for (let i = 0; i < m.length; i++) m[i] = (mono[i] + R[i]) / 2;
+            mono = m;
+        }
+    } catch (err) {
+        throw new Error(`The browser could not decode this file (${err.message || err.name}).`);
+    } finally {
+        ctx.close();
+    }
+    const size = windowSeconds * TARGET_RATE;
+    const totalWindows = Math.max(1, Math.ceil(mono.length / size));
+    yield { meta: true, totalWindows, durationSec: mono.length / TARGET_RATE };
+    for (let w = 0; w < totalWindows; w++) {
+        // slice, not subarray: the window's buffer is transferred to the worker.
+        yield { audio: mono.slice(w * size, (w + 1) * size), offsetSec: w * windowSeconds, windowIndex: w + 1, totalWindows };
+    }
+}
+
+/**
+ * Energy gate. Splits audio into 30 ms frames, keeps frames louder than a
+ * threshold set from the clip's own noise floor, pads and merges them, and
+ * drops the rest. Returns { audio, segs, keptSec, droppedSec }, where segs maps
+ * gated time back to original time (see ungate).
+ * ponytail: energy, not a trained VAD. Steady loud noise (music, generators,
+ * crowds) passes through untouched. Swap in Silero VAD if that matters.
+ */
+export function gateSilence(audio, rate = TARGET_RATE) {
+    const F = Math.round(rate * 0.03), n = Math.floor(audio.length / F);
+    const total = audio.length / rate;
+    if (n < 4) return { audio, segs: [{ at: 0, from: 0 }], keptSec: total, droppedSec: 0 };
+    const db = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+        let s = 0;
+        for (let j = i * F, e = j + F; j < e; j++) s += audio[j] * audio[j];
+        db[i] = 10 * Math.log10(s / F + 1e-12);
+    }
+    const sorted = Float32Array.from(db).sort(), q = (p) => sorted[Math.floor(p * (n - 1))];
+    // Above -50 dBFS, 10 dB over the quiet floor, and no more than 20 dB under the loud parts.
+    const thr = Math.max(-50, Math.min(q(0.1) + 10, q(0.9) - 20));
+    const PAD = 10, GAP = 34, MIN = 3;   // frames: 0.3 s padding, merge gaps under 1 s, ignore clicks under 90 ms
+    const runs = [];
+    for (let i = 0; i < n; i++) {
+        if (db[i] <= thr) continue;
+        let j = i; while (j + 1 < n && db[j + 1] > thr) j++;
+        if (j - i + 1 >= MIN) {
+            const a = Math.max(0, i - PAD), b = Math.min(n, j + 1 + PAD), last = runs[runs.length - 1];
+            if (last && a - last[1] < GAP) last[1] = b; else runs.push([a, b]);
+        }
+        i = j;
+    }
+    if (!runs.length) return { audio: new Float32Array(0), segs: [], keptSec: 0, droppedSec: total };
+    if (runs.length === 1 && runs[0][0] === 0 && runs[0][1] === n) {
+        return { audio, segs: [{ at: 0, from: 0 }], keptSec: total, droppedSec: 0 };
+    }
+    // Kept stretches are joined with 0.4 s of silence, so Whisper ends a phrase
+    // in the gap and its timestamps map cleanly back (see ungate).
+    const JOIN = Math.round(rate * 0.4);
+    let len = JOIN * (runs.length - 1);
+    for (const [a, b] of runs) len += (b - a) * F;
+    const out = new Float32Array(len), segs = [];
+    let o = 0, kept = 0;
+    for (const [a, b] of runs) {
+        segs.push({ at: o / rate, from: (a * F) / rate, len: ((b - a) * F) / rate });
+        out.set(audio.subarray(a * F, b * F), o);
+        o += (b - a) * F + JOIN; kept += (b - a) * F;
+    }
+    return { audio: out, segs, keptSec: kept / rate, droppedSec: total - kept / rate };
+}
+
+/**
+ * Map a time in gated audio back to the original. A time inside a joining gap
+ * snaps to the end of the stretch before it (isEnd) or the start of the next.
+ */
+export function ungate(t, segs, isEnd = false) {
+    for (let i = 0; i < segs.length; i++) {
+        const g = segs[i];
+        if (g.len === undefined || t < g.at + g.len) return t < g.at ? (isEnd && i ? segs[i - 1].from + segs[i - 1].len : g.from) : g.from + (t - g.at);
+        if (i + 1 < segs.length && t < segs[i + 1].at) return isEnd ? g.from + g.len : segs[i + 1].from;
+    }
+    const last = segs[segs.length - 1];
+    return last.from + last.len;
 }
 
 /**
@@ -47,10 +138,10 @@ export function canStream(file) {
  * caller finishes awaiting the current one, so we decode just one batch ahead.
  */
 export async function* streamAudioWindows(file, opts = {}) {
-    const windowSeconds = opts.windowSeconds ?? 120;
+    const windowSeconds = opts.windowSeconds ?? WINDOW_SECONDS;
     const onStage = opts.onStage;
 
-    onStage?.('Reading container…');
+    onStage?.('Reading the container');
     const { samples, config, sourceRate, durationSec } = await demux(file);
 
     // Verify the browser can actually decode this codec before committing.
@@ -105,7 +196,7 @@ export async function* streamAudioWindows(file, opts = {}) {
         return { audio, offsetSec, windowIndex, totalWindows };
     };
 
-    onStage?.('Decoding audio…');
+    onStage?.('Decoding audio in two-minute pieces');
     for (const s of samples) {
         batch.push(s);
         batchDur += s.duration / s.timescale;

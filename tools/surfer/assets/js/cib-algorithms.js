@@ -238,12 +238,68 @@ export function detectRareItemGroups(userItemLists, { minGroupSize = 3, maxUserF
   return groups;
 }
 
+/**
+ * Co-action inside a time window, the method of the Coordination Network
+ * Toolkit and CooRTweet: an account counts as co-sharing an item only if a
+ * different account shared the same item within `timeWindow` seconds of it.
+ * Without this, everyone who ever posted a mildly popular link would form a
+ * "group". Events without a time are dropped.
+ *
+ * @param {Array<{user:string, item:string, t:number}>} events
+ * @param {number} timeWindow seconds
+ * @returns {Map<string, Set<string>>} userId -> items co-shared in the window
+ */
+export function windowedItemSets(events, timeWindow) {
+  const byItem = new Map();
+  for (const e of events) {
+    if (!e || !e.t || e.item == null || e.item === '') continue;
+    let list = byItem.get(e.item);
+    if (!list) { list = []; byItem.set(e.item, list); }
+    list.push(e);
+  }
+  const out = new Map();
+  byItem.forEach((list, item) => {
+    list.sort((a, b) => a.t - b.t);
+    for (let i = 0; i < list.length; i++) {
+      let near = false;
+      for (let j = i - 1; j >= 0 && list[i].t - list[j].t <= timeWindow && !near; j--) near = list[j].user !== list[i].user;
+      for (let j = i + 1; j < list.length && list[j].t - list[i].t <= timeWindow && !near; j++) near = list[j].user !== list[i].user;
+      if (!near) continue;
+      let set = out.get(list[i].user);
+      if (!set) { set = new Set(); out.set(list[i].user, set); }
+      set.add(item);
+    }
+  });
+  return out;
+}
+
+/**
+ * The flagging rule, in one place. An account is flagged when it has at least
+ * one acting-together signal (synchronized posting, windowed co-sharing of a
+ * rare link, co-reposting), or at least two independent weak signals. The two
+ * text signals (semantic, template) count as one, since they measure the same
+ * thing. Rare hashtag combinations are context only: they fire on most accounts
+ * in ordinary data, so they are shown but never count. A single weak signal is
+ * kept as evidence but does not flag.
+ */
+export const STRONG_SIGNALS = new Set(['sync', 'urls', 'repost']);
+export const CONTEXT_ONLY_SIGNALS = new Set(['hashtags']);
+export const FLAG_RULE_TEXT = 'An account is flagged only if it acts together with others (posts in sync, shares the same rare links or reposts the same accounts within the time window), or shows at least two independent weaker signals; one weak signal alone, and rare hashtag combinations at any count, are listed but do not flag it.';
+
+export function isFlagged(indicatorKeys) {
+  const keys = indicatorKeys instanceof Set ? indicatorKeys : new Set(indicatorKeys || []);
+  for (const k of keys) if (STRONG_SIGNALS.has(k)) return true;
+  const weak = new Set();
+  for (const k of keys) if (!CONTEXT_ONLY_SIGNALS.has(k)) weak.add(k === 'semantic' || k === 'template' ? 'text' : k);
+  return weak.size >= 2;
+}
+
 // =========================
 // N-grams & template detection
 // =========================
 
 export function getNGrams(text, n = 5) {
-  const words = text.toLowerCase().replace(/[^\w\s]/g, '').split(/\s+/);
+  const words = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/);
   const ngrams = [];
 
   for (let i = 0; i <= words.length - n; i++) {

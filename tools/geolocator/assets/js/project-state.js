@@ -29,25 +29,59 @@
     return note.projectId;
   }
 
-  function serializeKonvaDrawings() {
+  function wrapLng(lng) {
+    return ((((lng + 180) % 360) + 360) % 360) - 180;
+  }
+
+  // Leaflet keeps counting longitude past 180 after panning across the antimeridian, and each
+  // item keeps the longitude of the world copy it was drawn in. The centre is saved in -180..180,
+  // and every item is moved by whole turns to the copy nearest that centre, so items that were
+  // in view together come back in view together (wrapping each item on its own sent one just
+  // past 180 a whole world away from a view just short of it). Shifting all of an item's points
+  // together keeps shapes that straddle the antimeridian intact.
+  function turnsToward(lng, refLng) {
+    return -360 * Math.round((lng - refLng) / 360);
+  }
+
+  function wrapFeature(feature, refLng = 0) {
+    const coords = feature.geometry && feature.geometry.coordinates;
+    let first = coords;
+    while (Array.isArray(first) && Array.isArray(first[0])) first = first[0];
+    if (!Array.isArray(first) || typeof first[0] !== 'number') return feature;
+    const shift = turnsToward(first[0], refLng);
+    if (!shift) return feature;
+    const move = (c) => (typeof c[0] === 'number' ? [c[0] + shift, ...c.slice(1)] : c.map(move));
+    return { ...feature, geometry: { ...feature.geometry, coordinates: move(coords) } };
+  }
+
+  function dashString(value) {
+    if (Array.isArray(value)) return value.join(',');
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  function serializeKonvaDrawings(refLng) {
     const drawings = [];
     if (!window.drawingRouter || !drawingRouter.konvaManager) return drawings;
     drawingRouter.konvaManager.panels.forEach((panel, panelKey) => {
       panel.shapes.forEach((shape) => {
-        const state = panel.serializeShape(shape);
+        let state = panel.serializeShape(shape);
+        if (state && Array.isArray(state.geoGeometry) && state.geoGeometry.length) {
+          const shift = turnsToward(state.geoGeometry[0][1], refLng);
+          state = { ...state, geoGeometry: state.geoGeometry.map(([lat, lng]) => [lat, lng + shift]) };
+        }
         if (state) drawings.push({ id: drawingId(shape), panelKey, state, label: shape.getAttr('layerLabel') || null, createdAt: shape.getAttr('layerCreatedAt') || null });
       });
     });
     return drawings;
   }
 
-  function serializeMapDrawings() {
+  function serializeMapDrawings(refLng) {
     if (!window.drawingRouter) return [];
     return [...drawingRouter.geomanLayers].map((layer) => ({
       id: mapDrawingId(layer),
       label: layer._layerLabel || null,
       createdAt: layer._layerCreatedAt || null,
-      geojson: layer.toGeoJSON(),
+      geojson: wrapFeature(layer.toGeoJSON(), refLng),
       shapeType: layer instanceof L.Rectangle ? 'Rectangle' : layer instanceof L.Circle ? 'Circle' : null,
       circleRadius: layer instanceof L.Circle ? layer.getRadius() : null,
       style: {
@@ -57,17 +91,17 @@
         fillColor: layer.options.fillColor,
         fill: layer.options.fill,
         fillOpacity: layer.options.fillOpacity,
-        dashArray: layer.options.dashArray
+        dashArray: dashString(layer.options.dashArray)
       }
     }));
   }
 
-  function serializeNotes() {
+  function serializeNotes(refLng) {
     return stickyNotes.map((note) => ({
       id: noteProjectId(note),
       panelKey: note.panelKey,
       worldPoint: note.worldPoint,
-      mapLatLng: note.mapLatLng,
+      mapLatLng: Array.isArray(note.mapLatLng) ? [note.mapLatLng[0], note.mapLatLng[1] + turnsToward(note.mapLatLng[1], refLng)] : note.mapLatLng,
       anchorLayerId: note.anchorLayerId,
       anchorLocalPoint: note.anchorLocalPoint,
       text: note.element.querySelector('.sticky-note-textarea').value
@@ -76,12 +110,13 @@
 
   function buildProject() {
     const center = map.getCenter();
+    const refLng = wrapLng(center.lng);
     return {
       format: 'geolocator-project',
       version: PROJECT_VERSION,
       savedAt: new Date().toISOString(),
       map: {
-        center: [center.lat, center.lng],
+        center: [center.lat, refLng],
         zoom: map.getZoom(),
         bearing: typeof map.getBearing === 'function' ? map.getBearing() : 0,
         mode: mapMode
@@ -99,9 +134,9 @@
         scale: layer.scale,
         rotation: layer.rotation || 0
       })),
-      drawings: serializeKonvaDrawings(),
-      mapDrawings: serializeMapDrawings(),
-      notes: serializeNotes()
+      drawings: serializeKonvaDrawings(refLng),
+      mapDrawings: serializeMapDrawings(refLng),
+      notes: serializeNotes(refLng)
     };
   }
 
@@ -118,7 +153,7 @@
     link.remove();
     URL.revokeObjectURL(url);
     if (!backup) projectDirty = false;
-    showToast(backup ? 'Current project backed up.' : 'Project saved.', { type: 'success' });
+    showToast(backup ? 'A backup of the current project was downloaded before opening the other one.' : 'The project file was downloaded. It contains your photos, so store it as carefully as the photos themselves.', { type: 'success' });
   }
 
   function createShape(state) {
@@ -177,6 +212,7 @@
 
   function restoreMapDrawings(items) {
     items.forEach((item) => {
+      item = { ...item, style: { ...item.style, dashArray: dashString(item.style.dashArray) } };
       let group;
       if (item.circleRadius && item.geojson.geometry?.type === 'Point') {
         group = L.layerGroup([L.circle([item.geojson.geometry.coordinates[1], item.geojson.geometry.coordinates[0]], { ...item.style, radius: item.circleRadius })]);
@@ -292,7 +328,7 @@
         if (!Array.isArray(coords) || depth > 5 || coords.length > 10000) throw new Error('The project has invalid map coordinates.');
         if (coords.length >= 2 && typeof coords[0] === 'number') {
           count++;
-          if (count > 10000 || !finite(coords[0], 180) || !finite(coords[1], 90)) throw new Error('The project has invalid map coordinates.');
+          if (count > 10000 || !finite(coords[0], 540) || !finite(coords[1], 90)) throw new Error('The project has invalid map coordinates.');
           return;
         }
         coords.forEach((child) => checkCoordinates(child, depth + 1));
@@ -301,9 +337,11 @@
       if (item.circleRadius != null && (!finite(item.circleRadius, 20000000) || item.circleRadius <= 0 || geometry.type !== 'Point')) throw new Error('The project has an invalid circle.');
       if (item.shapeType != null && !['Rectangle', 'Circle'].includes(item.shapeType)) throw new Error('The project has an invalid map shape.');
       if (item.shapeType === 'Rectangle' && geometry.type !== 'Polygon') throw new Error('The project has an invalid rectangle.');
-      ['color', 'fillColor', 'dashArray'].forEach((field) => {
+      ['color', 'fillColor'].forEach((field) => {
         if (item.style[field] != null && (typeof item.style[field] !== 'string' || item.style[field].length > 100)) throw new Error('The project has invalid map styling.');
       });
+      const dash = item.style.dashArray;
+      if (dash != null && !(typeof dash === 'string' && dash.length <= 100) && !(Array.isArray(dash) && dash.length <= 20 && dash.every((value) => finite(value, 1000) && value >= 0))) throw new Error('The project has invalid map line dashes.');
       ['weight', 'opacity', 'fillOpacity'].forEach((field) => {
         if (item.style[field] != null && !finite(item.style[field], 100)) throw new Error('The project has invalid map styling.');
       });
@@ -317,13 +355,13 @@
         throw new Error('The project contains an unsupported note.');
       }
       if (!item.worldPoint || !finite(item.worldPoint.x) || !finite(item.worldPoint.y)) throw new Error('The project has invalid note coordinates.');
-      if (item.mapLatLng != null && (!Array.isArray(item.mapLatLng) || item.mapLatLng.length !== 2 || !finite(item.mapLatLng[0], 90) || !finite(item.mapLatLng[1], 180))) throw new Error('The project has invalid note map position.');
+      if (item.mapLatLng != null && (!Array.isArray(item.mapLatLng) || item.mapLatLng.length !== 2 || !finite(item.mapLatLng[0], 90) || !finite(item.mapLatLng[1], 540))) throw new Error('The project has invalid note map position.');
       if (item.anchorLayerId != null && (!Number.isSafeInteger(item.anchorLayerId) || item.anchorLayerId < 1)) throw new Error('The project has an invalid note anchor.');
       if (item.anchorLocalPoint != null && (!finite(item.anchorLocalPoint.x) || !finite(item.anchorLocalPoint.y))) throw new Error('The project has an invalid note anchor position.');
     });
-    if (project.map?.center != null && (!Array.isArray(project.map.center) || project.map.center.length !== 2 || !finite(project.map.center[0], 90) || !finite(project.map.center[1], 180))) throw new Error('The project has an invalid map center.');
+    if (project.map?.center != null && (!Array.isArray(project.map.center) || project.map.center.length !== 2 || !finite(project.map.center[0], 90) || !finite(project.map.center[1], 540))) throw new Error('The project has an invalid map center.');
     if (project.map?.zoom != null && (!finite(project.map.zoom, 30) || project.map.zoom < 0)) throw new Error('The project has an invalid map zoom.');
-    if (project.map?.mode != null && !['places', 'ground', 'draw', 'los', 'angles'].includes(project.map.mode)) throw new Error('The project has an invalid map mode.');
+    if (project.map?.mode != null && !['places', 'ground', 'draw', 'sun', 'los', 'angles'].includes(project.map.mode)) throw new Error('The project has an invalid map mode.');
     if (project.imageViewport != null && (!finite(project.imageViewport.zoom, 10) || project.imageViewport.zoom <= 0 || !finite(project.imageViewport.panX) || !finite(project.imageViewport.panY))) throw new Error('The project has an invalid image viewport.');
     return project;
   }
@@ -346,8 +384,8 @@
       _imageLayerIdCounter = decoded.reduce((max, layer) => Math.max(max, layer.id), 0);
 
       const hasImages = imageLayers.length > 0;
-      document.querySelector('.no-image').style.display = hasImages ? 'none' : 'flex';
-      document.querySelector('.image-canvas-container').style.display = hasImages ? 'flex' : 'none';
+      document.querySelector('.no-image').style.display = hasImages ? 'none' : '';
+      document.querySelector('.image-canvas-container').style.display = hasImages ? 'block' : 'none';
       if (hasImages) {
         imagePanel.classList.remove('hidden');
         initializeCanvas();
@@ -372,7 +410,7 @@
       drawingRouter.undoStack = [];
       drawingRouter.redoStack = [];
       projectDirty = false;
-      if (rollback) showToast('Project loaded.', { type: 'success' });
+      if (rollback) showToast(`The project was opened with ${project.images.length} photos and ${project.drawings.length + project.mapDrawings.length} drawings.`, { type: 'success' });
     } catch (error) {
       if (previous) {
         try {
@@ -386,111 +424,10 @@
     }
   }
 
-  async function applyEntity(kind, id, data, appendNew = false) {
-    if (!['images', 'drawings', 'mapDrawings', 'notes', 'imageOrder'].includes(kind)) throw new Error('Unsupported shared edit.');
-    if (data && String(data.id) !== String(id)) throw new Error('Shared edit ID does not match its item.');
-    if (kind === 'imageOrder') {
-      if (id !== 'all' || !data || !Array.isArray(data.list) || data.list.length > 100 || new Set(data.list).size !== data.list.length || data.list.some((value) => !Number.isSafeInteger(value) || value < 1)) throw new Error('Invalid image order.');
-      const byId = new Map(imageLayers.map((layer) => [layer.id, layer]));
-      imageLayers = data.list.filter((value) => byId.has(value)).map((value) => byId.get(value)).concat(imageLayers.filter((layer) => !data.list.includes(layer.id)));
-      updateLayersList();
-      redrawAllLayers();
-      markProjectDirty();
-      return;
-    }
-    if (kind === 'images' && data && data.src == null) {
-      const existing = imageLayers.find((layer) => layer.id === Number(id));
-      if (!existing) throw new Error('Image settings arrived before the image.');
-      const source = /\/protractor\.png(?:\?.*)?$/.test(existing.image.src) ? 'protractor.png' : existing.image.src;
-      data = { ...data, src: source };
-    }
-    if (data) validateProject({ format: 'geolocator-project', version: PROJECT_VERSION, images: kind === 'images' ? [data] : [], drawings: kind === 'drawings' ? [data] : [], mapDrawings: kind === 'mapDrawings' ? [data] : [], notes: kind === 'notes' ? [data] : [] });
-
-    if (kind === 'images') {
-      const index = imageLayers.findIndex((layer) => layer.id === Number(id));
-      if (!data) {
-        if (index >= 0) removeLayer(Number(id));
-      } else if (index < 0 || (/\/protractor\.png(?:\?.*)?$/.test(imageLayers[index].image.src) ? 'protractor.png' : imageLayers[index].image.src) !== data.src) {
-        const layer = await decodeImageLayer(data);
-        if (index >= 0) imageLayers.splice(index, 1, layer);
-        else imageLayers.push(layer);
-        _imageLayerIdCounter = Math.max(_imageLayerIdCounter, layer.id);
-      } else {
-        const layer = imageLayers[index];
-        layer.name = data.name;
-        layer.x = data.x;
-        layer.y = data.y;
-        layer.opacity = data.opacity;
-        layer.visible = data.visible;
-        layer.scale = data.scale;
-        layer.rotation = data.rotation;
-      }
-      if (data && Number.isSafeInteger(data.order) && !appendNew) {
-        const currentIndex = imageLayers.findIndex((layer) => layer.id === Number(id));
-        if (currentIndex >= 0) {
-          const [layer] = imageLayers.splice(currentIndex, 1);
-          imageLayers.splice(Math.min(data.order, imageLayers.length), 0, layer);
-        }
-      }
-      const hasImages = imageLayers.length > 0;
-      document.querySelector('.no-image').style.display = hasImages ? 'none' : 'flex';
-      document.querySelector('.image-canvas-container').style.display = hasImages ? 'flex' : 'none';
-      if (hasImages) {
-        imagePanel.classList.remove('hidden');
-        initializeCanvas();
-      }
-      redrawAllLayers();
-      syncImageOverlay();
-      updateLayersList();
-    } else if (kind === 'drawings') {
-      let updated = false;
-      drawingRouter.konvaManager.panels.forEach((panel) => {
-        [...panel.shapes].forEach((shape) => {
-          if (shape.getAttr('projectId') !== id) return;
-          if (data && panel.key === data.panelKey && shape.getAttr('shapeType') === data.state.type) {
-            panel.applyShapeState(shape, data.state);
-            updated = true;
-          } else {
-            panel.removeShape(shape);
-          }
-        });
-      });
-      if (data && !updated) restoreKonvaDrawings([data]);
-    } else if (kind === 'mapDrawings') {
-      [...drawingRouter.geomanLayers].forEach((layer) => {
-        if (layer._projectId !== id) return;
-        map.removeLayer(layer);
-        drawingRouter.geomanLayers.delete(layer);
-        if (window.drawingLayerRegistry) drawingLayerRegistry.unregisterLeafletLayer(layer);
-      });
-      if (data) restoreMapDrawings([data]);
-    } else {
-      const note = stickyNotes.find((candidate) => candidate.projectId === id);
-      if (!data) {
-        if (note) deleteStickyNote(note.id, false);
-      } else if (!note || note.panelKey !== data.panelKey) {
-        if (note) deleteStickyNote(note.id, false);
-        restoreNotes([data]);
-      } else {
-        note.worldPoint = data.worldPoint;
-        note.mapLatLng = data.mapLatLng;
-        note.anchorLayerId = data.anchorLayerId;
-        note.anchorLocalPoint = data.anchorLocalPoint;
-        note.element.querySelector('.sticky-note-textarea').value = data.text;
-        setStickyNotePosition(note);
-      }
-    }
-    markProjectDirty();
-  }
-
   async function loadProjectFile(input) {
     const file = input.files && input.files[0];
     input.value = '';
     if (!file) return;
-    if (window.GeolocatorCollaboration && GeolocatorCollaboration.active()) {
-      showToast('End the live session before loading another project.', { type: 'error' });
-      return;
-    }
     if (file.size > 100 * 1024 * 1024) {
       showToast('Project files must be under 100 MB.', { type: 'error' });
       return;
@@ -503,7 +440,7 @@
       await applyProject(project);
     } catch (error) {
       console.error('Project load failed:', error);
-      showToast(`Project could not be loaded: ${error.message}`, { type: 'error', duration: 8000 });
+      showToast(`The project could not be opened. ${error.message}`, { type: 'error', duration: 8000 });
     }
   }
 
@@ -520,5 +457,5 @@
   window.downloadProject = downloadProject;
   window.loadProjectFile = loadProjectFile;
   window.markProjectDirty = markProjectDirty;
-  window.GeolocatorProject = { build: buildProject, apply: applyProject, applyEntity: applyEntity, validate: validateProject };
+  window.GeolocatorProject = { build: buildProject, apply: applyProject, validate: validateProject, wrapFeature };
 })();

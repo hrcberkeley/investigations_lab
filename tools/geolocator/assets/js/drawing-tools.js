@@ -181,9 +181,15 @@ class KonvaPanel {
   }
 
   registerShape(shape) {
+    // An unfilled shape is picked by its outline, as on the Leaflet map, so whatever is under its
+    // empty middle (the map, a photo, another item) stays reachable, even when zooming in makes the
+    // shape fill the view. The wider hit stroke keeps thin outlines easy to grab.
+    const fill = shape.fill();
     shape.setAttrs({
       draggable: true,
-      name: 'drawing-shape'
+      name: 'drawing-shape',
+      fillEnabled: !!fill && fill !== 'transparent' && !/,\s*0(?:\.0*)?\s*\)$/.test(fill),
+      hitStrokeWidth: Math.max(10, shape.strokeWidth() || 0)
     });
 
     shape.on('dragstart transformstart', () => {
@@ -248,12 +254,19 @@ class KonvaPanel {
   addShape(shape) {
     this.registerShape(shape);
     this.layer.add(shape);
+    // Keep the selection handles above every shape; they sit on the outline, and a shape added
+    // later would otherwise take the press and move instead of resizing.
+    this.transformer.moveToTop();
     if (window.drawingLayerRegistry && typeof window.drawingLayerRegistry.registerKonvaShape === 'function') {
       window.drawingLayerRegistry.registerKonvaShape(shape, this.key);
     }
+    // A shape that already has a lat/lng (redo, undo of a removal, a loaded project) is placed from
+    // it. Capturing it again would re-read Leaflet's whole-pixel positions and shift the shape by
+    // up to half a pixel at the current zoom, which is kilometres when the map is zoomed out.
     if (this.shouldTrackGeo()) {
-      this.restoreGeoReference(shape);
-      if (shape !== this.drawingShape) {
+      if (shape.getAttr('geoGeometry')) {
+        this.restoreGeoReference(shape);
+      } else if (shape !== this.drawingShape) {
         this.captureGeoReference(shape);
       }
     }
@@ -401,8 +414,9 @@ class KonvaPanel {
       if (state.geoGeometry) {
         shape.setAttr('geoGeometry', state.geoGeometry);
       }
+      // Same reason as in addShape: only capture when the state carries no lat/lng.
       this.restoreGeoReference(shape);
-      this.captureGeoReference(shape);
+      if (!state.geoGeometry) this.captureGeoReference(shape);
     }
     if (this.isImagePanel()) {
       shape.setAttr('anchorLayerId', state.anchorLayerId || null);
@@ -1057,6 +1071,14 @@ class KonvaPanel {
       this.detachDrawingGuards();
     };
 
+    // The stage only sees moves over its own canvas. Keep the shape following the pointer when it
+    // passes over a sticky note or leaves the panel.
+    const trackPointer = (event) => {
+      if (!this.drawingShape || this.overlay.contains(event.target)) return;
+      this.stage.setPointersPositions(event);
+      this.onPointerMove({ evt: event, target: this.stage });
+    };
+
     const handleBlur = () => {
       if (!this.drawingShape) return;
       cancelDrawing(null);
@@ -1072,11 +1094,13 @@ class KonvaPanel {
     window.addEventListener('mouseup', finishDrawing, true);
     window.addEventListener('touchend', finishDrawing, true);
     window.addEventListener('pointerup', finishDrawing, true);
+    window.addEventListener('mousemove', trackPointer, true);
     window.addEventListener('blur', handleBlur);
     document.addEventListener('visibilitychange', handleVisibility);
 
     this.drawingGuards = {
       finishDrawing,
+      trackPointer,
       cancelDrawing,
       handleBlur,
       handleVisibility
@@ -1085,12 +1109,15 @@ class KonvaPanel {
 
   detachDrawingGuards() {
     if (!this.drawingGuards) return;
-    const { finishDrawing, cancelDrawing, handleBlur, handleVisibility } = this.drawingGuards;
+    const { finishDrawing, trackPointer, handleBlur, handleVisibility } = this.drawingGuards;
     
     if (finishDrawing) {
       window.removeEventListener('mouseup', finishDrawing, true);
       window.removeEventListener('touchend', finishDrawing, true);
       window.removeEventListener('pointerup', finishDrawing, true);
+    }
+    if (trackPointer) {
+      window.removeEventListener('mousemove', trackPointer, true);
     }
     if (handleBlur) {
       window.removeEventListener('blur', handleBlur);
@@ -1182,16 +1209,12 @@ class KonvaPanel {
     rect.height(pos.y - startY);
   }
 
+  // Centred on the press point, like the circle. Moving the centre on every move made an
+  // up-or-left drag chase the pointer and collapse to nothing.
   updateEllipse(pos) {
     const ellipse = this.drawingShape;
-    const startX = ellipse.x();
-    const startY = ellipse.y();
-    ellipse.radiusX(Math.abs(pos.x - startX));
-    ellipse.radiusY(Math.abs(pos.y - startY));
-    ellipse.position({
-      x: Math.min(startX, pos.x),
-      y: Math.min(startY, pos.y)
-    });
+    ellipse.radiusX(Math.abs(pos.x - ellipse.x()));
+    ellipse.radiusY(Math.abs(pos.y - ellipse.y()));
   }
 
   updateCircle(pos) {
@@ -1595,7 +1618,8 @@ class KonvaPanel {
 
     shape.setAttr('pixelLength', length);
 
-    const text = Math.round(length).toString();
+    const localLength = this.router && typeof this.router.getArrowLength === 'function' ? this.router.getArrowLength(shape) : length;
+    const text = Math.round(localLength || length).toString();
     label.text(text);
     label.fill(shape.stroke() || '#FF4444');
     label.visible(true);
@@ -1726,8 +1750,9 @@ class KonvaPanel {
       shape.radiusY(lengthY);
       shape.scaleY(orientation);
     } else if (type === 'circle') {
-      shape.radius(1);
-      shape.scale({ x: lengthX, y: lengthY * orientation });
+      // Size through the radius, not the scale: scaling a unit circle scaled its stroke with it.
+      shape.radius(lengthX);
+      shape.scaleY(lengthX ? (lengthY / lengthX) * orientation : orientation);
     } else if (type === 'text') {
       shape.scale({ x: lengthX, y: lengthY * orientation });
     }
@@ -1881,7 +1906,10 @@ class KonvaManager {
         }
       };
 
-      container.addEventListener('pointerdown', focusHandler);
+      // The map overlay host and its stage ignore the pointer while another panel is active,
+      // so presses on the map itself have to be able to bring it back.
+      const focusTargets = container.contains(forwardTarget) ? [container] : [container, forwardTarget];
+      focusTargets.forEach((target) => target.addEventListener('pointerdown', focusHandler));
     });
 
     window.addEventListener('resize', () => {
@@ -2026,7 +2054,6 @@ class DrawingRouter {
     this.sunMeasurement = {
       height: null,
       shadow: null,
-      ground: null,
       lastAngle: null,
       lastComputation: null,
       warnings: [],
@@ -2452,41 +2479,6 @@ class DrawingRouter {
     return Boolean(this.sunMeasurement.pendingRole);
   }
 
-  setSunGroundPlane() {
-    const selection = typeof this.konvaManager.getSelection === 'function'
-      ? this.konvaManager.getSelection()
-      : null;
-    const panelKey = selection?.key;
-    const panel = selection?.panel || (panelKey ? this.konvaManager.getPanel(panelKey) : null);
-    const shape = selection?.shape || (panel && typeof panel.getActiveShape === 'function' ? panel.getActiveShape() : panel?.activeShape);
-
-    if (!panel || !shape) {
-      this.sunMeasurement.warnings = ['Select a polygon that represents the ground plane before assigning it.'];
-      this.updateSunMeasurementUI();
-      return;
-    }
-
-    const type = shape.getAttr('shapeType');
-    if (!['polygon', 'freehand', 'line'].includes(type)) {
-      this.sunMeasurement.warnings = ['Ground plane correction requires a four-corner polygon.'];
-      this.updateSunMeasurementUI();
-      return;
-    }
-
-    const points = this.extractPolygonPoints(shape);
-    if (!points || points.length < 4) {
-      this.sunMeasurement.warnings = ['Ground plane polygon needs at least four distinct corners.'];
-      this.updateSunMeasurementUI();
-      return;
-    }
-
-    this.sunMeasurement.pendingRole = null;
-    this.updateSunAssignmentPointerMode();
-    this.assignSunRole('ground', shape, panelKey);
-    this.sunMeasurement.warnings = [];
-    this.calculateSunElevation({ auto: true });
-  }
-
   handleShapeSelection(panelKey, shape) {
     if (!shape) return;
     if (!this.sunMeasurement.pendingRole) return;
@@ -2586,13 +2578,6 @@ class DrawingRouter {
     shape.on('destroy', destroyHandler);
     entry.destroyHandler = destroyHandler;
 
-    if (role === 'ground') {
-      const updateHandler = () => this.calculateSunElevation({ auto: true });
-      const events = 'dragmove transform pointsChange';
-      shape.on(events, updateHandler);
-      entry.listeners.push({ events, handler: updateHandler });
-    }
-
     shape.setAttr('sunAssignmentRole', role);
     this.sunMeasurement[role] = entry;
   }
@@ -2629,7 +2614,6 @@ class DrawingRouter {
     const { silent = false } = options;
     this.clearSunRole('height', { silent: true });
     this.clearSunRole('shadow', { silent: true });
-    this.clearSunRole('ground', { silent: true });
     this.sunMeasurement.lastAngle = null;
     this.sunMeasurement.lastComputation = null;
     this.sunMeasurement.warnings = [];
@@ -2651,7 +2635,7 @@ class DrawingRouter {
   handleShapeDestroyed(shape) {
     if (!shape) return;
     let affected = false;
-    ['height', 'shadow', 'ground'].forEach(role => {
+    ['height', 'shadow'].forEach(role => {
       const entry = this.sunMeasurement[role];
       if (entry && shapesMatch(entry.shape, shape)) {
         this.clearSunRole(role, { silent: true });
@@ -2710,76 +2694,19 @@ class DrawingRouter {
       return null;
     }
 
-    let correctedShadow = shadowLength;
-    let perspectiveApplied = false;
-    let scaleFactor = 1;
-    const groundEntry = this.sunMeasurement.ground;
-    if (groundEntry && groundEntry.shape && !isShapeDestroyed(groundEntry.shape)) {
-      const matrix = this.computeGroundHomography();
-      const endpoints = this.getArrowEndpoints(shadowShape);
-      if (matrix && endpoints) {
-        const startWarped = applyHomography(matrix, endpoints.start);
-        const endWarped = applyHomography(matrix, endpoints.end);
-        if (startWarped && endWarped) {
-          const warpedLength = distanceBetweenPoints(startWarped, endWarped);
-          if (warpedLength && Number.isFinite(warpedLength)) {
-            correctedShadow = warpedLength;
-            perspectiveApplied = true;
-            if (shadowLength && Number.isFinite(shadowLength) && shadowLength > 0) {
-              scaleFactor = warpedLength / shadowLength;
-            }
-          } else if (!auto) {
-            warnings.push('Perspective correction failed for the selected shadow arrow.');
-          }
-        } else if (!auto) {
-          warnings.push('Ground plane homography produced invalid coordinates.');
-        }
-      } else if (!auto) {
-        warnings.push('Ground plane polygon must contain four distinct corners for perspective correction.');
-      }
-    }
-
-    const heightInput = document.getElementById('sunActualHeight');
-    const overrideHeight = heightInput ? Number.parseFloat(heightInput.value) : NaN;
-    let usedHeight = heightLength;
-    let heightSource = 'pixel';
-    if (Number.isFinite(overrideHeight) && overrideHeight > 0) {
-      usedHeight = overrideHeight;
-      heightSource = 'actual';
-    } else if (perspectiveApplied && Number.isFinite(scaleFactor) && scaleFactor > 0 && heightLength) {
-      usedHeight = heightLength * scaleFactor;
-      heightSource = 'scaled-pixel';
-    }
-
-    if (!usedHeight || !Number.isFinite(usedHeight) || usedHeight <= 0) {
-      if (!auto) warnings.push('Unable to determine a valid object height for the calculation.');
+    if (!heightLength || !shadowLength || !Number.isFinite(heightLength) || !Number.isFinite(shadowLength)) {
       this.sunMeasurement.lastAngle = null;
       this.sunMeasurement.lastComputation = null;
       this.sunMeasurement.warnings = warnings;
       this.updateSunMeasurementUI();
       return null;
     }
-
-    if (!correctedShadow || !Number.isFinite(correctedShadow) || correctedShadow <= 0) {
-      if (!auto) warnings.push('Unable to determine a valid shadow length for the calculation.');
-      this.sunMeasurement.lastAngle = null;
-      this.sunMeasurement.lastComputation = null;
-      this.sunMeasurement.warnings = warnings;
-      this.updateSunMeasurementUI();
-      return null;
-    }
+    const usedHeight = heightLength;
+    const correctedShadow = shadowLength;
 
     const angle = Math.atan(usedHeight / correctedShadow) * (180 / Math.PI);
     this.sunMeasurement.lastAngle = angle;
-    this.sunMeasurement.lastComputation = {
-      height: usedHeight,
-      heightPixels: heightLength,
-      heightSource,
-      shadow: correctedShadow,
-      shadowPixels: shadowLength,
-      perspectiveApplied,
-      scaleFactor
-    };
+    this.sunMeasurement.lastComputation = { height: heightLength, shadow: shadowLength };
     this.sunMeasurement.warnings = warnings;
     this.updateSunMeasurementUI();
     return angle;
@@ -2789,104 +2716,42 @@ class DrawingRouter {
     const angleEl = document.getElementById('sunAngleValue');
     if (angleEl) {
       const angle = this.sunMeasurement.lastAngle;
-      if (Number.isFinite(angle)) {
-        angleEl.textContent = `${Math.round(angle * 10) / 10}°`;
-      } else {
-        angleEl.textContent = '—';
-      }
+      angleEl.textContent = Number.isFinite(angle) ? `${Math.round(angle * 10) / 10}°` : '–';
     }
-
-    const heightEl = document.getElementById('sunHeightAssignment');
-    if (heightEl) {
-      const entry = this.sunMeasurement.height;
-      const computation = this.sunMeasurement.lastComputation;
+    const describe = (role, label) => {
+      const el = document.getElementById(role === 'height' ? 'sunHeightAssignment' : 'sunShadowAssignment');
+      if (!el) return;
+      const entry = this.sunMeasurement[role];
+      const pending = this.sunMeasurement.pendingRole === role;
       if (entry && entry.shape && !isShapeDestroyed(entry.shape)) {
-        const length = this.getArrowLength(entry.shape);
-        const id = entry.shape._id;
-        const detailParts = [];
-        const pixelText = formatNumber(length);
-        if (pixelText !== '—') {
-          detailParts.push(`${pixelText} px`);
-        }
-        if (computation) {
-          if (computation.heightSource === 'actual') {
-            const overrideText = formatNumber(computation.height);
-            if (overrideText !== '—') {
-              detailParts.push(`override ${overrideText}`);
-            }
-          } else if (computation.heightSource === 'scaled-pixel') {
-            const scaledText = formatNumber(computation.height);
-            if (scaledText !== '—' && scaledText !== pixelText) {
-              detailParts.push(`scaled ${scaledText}`);
-            }
-          }
-        }
-        const details = detailParts.length ? detailParts.join(' · ') : '—';
-        heightEl.textContent = `Height arrow #${id}: ${details}`;
+        el.textContent = `${label} arrow: ${formatNumber(this.getArrowLength(entry.shape))} units long`;
       } else {
-        heightEl.textContent = 'Height arrow: —';
+        el.textContent = pending ? `${label} arrow: click an arrow on the photo` : `${label} arrow: none yet`;
       }
-    }
-
-    const shadowEl = document.getElementById('sunShadowAssignment');
-    if (shadowEl) {
-      const entry = this.sunMeasurement.shadow;
-      const computation = this.sunMeasurement.lastComputation;
-      if (entry && entry.shape && !isShapeDestroyed(entry.shape)) {
-        const length = this.getArrowLength(entry.shape);
-        const id = entry.shape._id;
-        const detailParts = [];
-        const pixelText = formatNumber(length);
-        if (pixelText !== '—') {
-          detailParts.push(`${pixelText} px`);
-        }
-        if (computation && Number.isFinite(computation.shadow)) {
-          const correctedText = formatNumber(computation.shadow);
-          if (computation.perspectiveApplied && correctedText !== '—' && correctedText !== pixelText) {
-            detailParts.push(`corrected ${correctedText}`);
-          }
-        }
-        const details = detailParts.length ? detailParts.join(' · ') : '—';
-        shadowEl.textContent = `Shadow arrow #${id}: ${details}`;
-      } else {
-        shadowEl.textContent = 'Shadow arrow: —';
-      }
-    }
-
-    const perspectiveEl = document.getElementById('sunPerspectiveStatus');
-    if (perspectiveEl) {
-      const groundEntry = this.sunMeasurement.ground;
-      const comp = this.sunMeasurement.lastComputation;
-      if (groundEntry && groundEntry.shape && !isShapeDestroyed(groundEntry.shape)) {
-        const applied = comp && comp.perspectiveApplied;
-        perspectiveEl.textContent = applied ? 'Perspective correction: On' : 'Perspective correction: Assigned (waiting for valid homography)';
-      } else {
-        perspectiveEl.textContent = 'Perspective correction: Off';
-      }
-    }
+    };
+    describe('height', 'Height');
+    describe('shadow', 'Shadow');
 
     const warningEl = document.getElementById('sunWarnings');
     if (warningEl) {
-      const warnings = this.sunMeasurement.warnings || [];
-      if (warnings.length) {
-        warningEl.innerHTML = warnings.map(text => `<li>${escapeHtml(text)}</li>`).join('');
-        warningEl.parentElement?.classList.add('sun-tools-warnings--visible');
-      } else {
-        warningEl.innerHTML = '';
-        warningEl.parentElement?.classList.remove('sun-tools-warnings--visible');
-      }
+      warningEl.replaceChildren(...(this.sunMeasurement.warnings || []).map((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      }));
     }
   }
 
+  // Measured in layer coordinates (independent of the current zoom), so two arrows drawn
+  // at different zoom levels on the same panel are compared at one scale.
   getArrowLength(shape) {
     if (!shape || typeof shape.points !== 'function') return null;
-    const attrLength = Number(shape.getAttr('pixelLength'));
-    if (attrLength && Number.isFinite(attrLength)) {
-      return attrLength;
-    }
-    const endpoints = this.getArrowEndpoints(shape);
-    if (!endpoints) return null;
-    return distanceBetweenPoints(endpoints.start, endpoints.end);
+    const points = shape.points();
+    if (!Array.isArray(points) || points.length < 4) return null;
+    const transform = shape.getTransform().copy();
+    const start = transform.point({ x: points[0], y: points[1] });
+    const end = transform.point({ x: points[points.length - 2], y: points[points.length - 1] });
+    return distanceBetweenPoints(start, end);
   }
 
   getArrowEndpoints(shape) {
@@ -2897,46 +2762,6 @@ class DrawingRouter {
     const start = transform.point({ x: points[0], y: points[1] });
     const end = transform.point({ x: points[points.length - 2], y: points[points.length - 1] });
     return { start, end };
-  }
-
-  extractPolygonPoints(shape) {
-    if (!shape || typeof shape.points !== 'function' || typeof shape.getAbsoluteTransform !== 'function') return null;
-    const points = shape.points();
-    if (!Array.isArray(points) || points.length < 8) return null;
-    const transform = shape.getAbsoluteTransform().copy();
-    const absolute = [];
-    for (let i = 0; i < points.length; i += 2) {
-      const point = transform.point({ x: points[i], y: points[i + 1] });
-      if (absolute.length) {
-        const prev = absolute[absolute.length - 1];
-        if (distanceBetweenPoints(prev, point) < 1e-3) {
-          continue;
-        }
-      }
-      if (absolute.length >= 3) {
-        const first = absolute[0];
-        if (distanceBetweenPoints(first, point) < 1e-3) {
-          continue;
-        }
-      }
-      absolute.push(point);
-      if (absolute.length === 4) break;
-    }
-    return absolute.length >= 4 ? absolute.slice(0, 4) : null;
-  }
-
-  computeGroundHomography() {
-    const groundEntry = this.sunMeasurement.ground;
-    if (!groundEntry || !groundEntry.shape || isShapeDestroyed(groundEntry.shape)) return null;
-    const points = this.extractPolygonPoints(groundEntry.shape);
-    if (!points || points.length < 4) return null;
-    const destination = [
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      { x: 1, y: 1 },
-      { x: 0, y: 1 }
-    ];
-    return computeHomographyMatrix(points, destination);
   }
 
   updateToolbarUI() {
@@ -3074,93 +2899,6 @@ function escapeHtml(input) {
     .replace(/'/g, '&#39;');
 }
 
-function computeHomographyMatrix(srcPoints, dstPoints) {
-  if (!Array.isArray(srcPoints) || !Array.isArray(dstPoints) || srcPoints.length < 4 || dstPoints.length < 4) return null;
-  const A = [];
-  const b = [];
-  for (let i = 0; i < 4; i += 1) {
-    const src = srcPoints[i];
-    const dst = dstPoints[i];
-    if (!src || !dst) return null;
-    const { x, y } = src;
-    const { x: X, y: Y } = dst;
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(X) || !Number.isFinite(Y)) return null;
-    A.push([x, y, 1, 0, 0, 0, -X * x, -X * y]);
-    b.push(X);
-    A.push([0, 0, 0, x, y, 1, -Y * x, -Y * y]);
-    b.push(Y);
-  }
-  const solution = solveLinearSystem(A, b);
-  if (!solution) return null;
-  const [h11, h12, h13, h21, h22, h23, h31, h32] = solution;
-  return [
-    [h11, h12, h13],
-    [h21, h22, h23],
-    [h31, h32, 1]
-  ];
-}
-
-function solveLinearSystem(matrix, values) {
-  if (!Array.isArray(matrix) || !Array.isArray(values)) return null;
-  const n = matrix.length;
-  if (!n || values.length !== n) return null;
-  const m = matrix[0].length;
-  const augmented = matrix.map((row, idx) => {
-    if (!Array.isArray(row) || row.length !== m) return null;
-    return [...row, values[idx]];
-  });
-  if (augmented.some(row => row == null)) return null;
-
-  for (let col = 0; col < m; col += 1) {
-    let pivot = col;
-    let max = Math.abs(augmented[pivot][col]);
-    for (let row = col + 1; row < n; row += 1) {
-      const val = Math.abs(augmented[row][col]);
-      if (val > max) {
-        pivot = row;
-        max = val;
-      }
-    }
-    if (max < 1e-12) {
-      return null;
-    }
-    if (pivot !== col) {
-      [augmented[pivot], augmented[col]] = [augmented[col], augmented[pivot]];
-    }
-    const pivotVal = augmented[col][col];
-    for (let j = col; j <= m; j += 1) {
-      augmented[col][j] /= pivotVal;
-    }
-    for (let row = 0; row < n; row += 1) {
-      if (row === col) continue;
-      const factor = augmented[row][col];
-      if (!factor) continue;
-      for (let j = col; j <= m; j += 1) {
-        augmented[row][j] -= factor * augmented[col][j];
-      }
-    }
-  }
-
-  const result = [];
-  for (let i = 0; i < m; i += 1) {
-    result.push(augmented[i][m]);
-  }
-  return result;
-}
-
-function applyHomography(matrix, point) {
-  if (!matrix || !point) return null;
-  const [[h11, h12, h13], [h21, h22, h23], [h31, h32, h33]] = matrix;
-  const { x, y } = point;
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-  const denom = h31 * x + h32 * y + h33;
-  if (!Number.isFinite(denom) || Math.abs(denom) < 1e-12) return null;
-  const X = (h11 * x + h12 * y + h13) / denom;
-  const Y = (h21 * x + h22 * y + h23) / denom;
-  if (!Number.isFinite(X) || !Number.isFinite(Y)) return null;
-  return { x: X, y: Y };
-}
-
 const drawingRouter = new DrawingRouter(typeof map !== 'undefined' ? map : null);
 window.drawingRouter = drawingRouter;
 
@@ -3171,22 +2909,15 @@ document.addEventListener('DOMContentLoaded', () => {
   updateFillOpacity(DRAWING_DEFAULTS.fillOpacity * 100);
   selectLineWidth(DRAWING_DEFAULTS.lineWidth);
   resizeMapCanvas();
-
-  const actualHeightInput = document.getElementById('sunActualHeight');
-  if (actualHeightInput) {
-    actualHeightInput.addEventListener('input', () => {
-      drawingRouter.calculateSunElevation({ auto: true });
-    });
-  }
 });
 
 /* ========== Toolbar Helpers ========== */
 
 function selectTool(tool) {
-  const dynamicView = typeof currentView !== 'undefined' && ['3d', 'peakfinder', 'streetview'].includes(currentView);
+  const dynamicView = typeof currentView !== 'undefined' && ['3d', 'streetview'].includes(currentView);
   const imageActive = drawingRouter.konvaManager && drawingRouter.konvaManager.activePanel === 'image';
   if (dynamicView && !imageActive && drawingRouter.isDrawingTool(tool)) {
-    showToast('Drawings are supported on the 2D map and uploaded images. Return to the map or select the image panel.', { type: 'error' });
+    showToast('Drawings work on the 2D map and on photos. Go back to the map or click the photo panel first.', { type: 'error' });
     return;
   }
   drawingRouter.selectTool(tool);
@@ -3220,32 +2951,8 @@ function selectLineWidth(width) {
   drawingRouter.setLineWidth(width);
 }
 
-function toggleSunToolsPanel(forceState) {
-  const panel = document.getElementById('sunToolsPanel');
-  const toggle = document.getElementById('sunToolsToggle');
-  if (!panel) return;
-  let open;
-  if (typeof forceState === 'boolean') {
-    open = forceState;
-  } else {
-    open = !panel.classList.contains('open');
-  }
-  panel.classList.toggle('open', open);
-  panel.setAttribute('aria-hidden', open ? 'false' : 'true');
-  if (toggle) {
-    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-  if (open) {
-    drawingRouter.updateSunMeasurementUI();
-  }
-}
-
 function setSunMeasurementRole(role) {
   drawingRouter.setSunMeasurementRole(role);
-}
-
-function setSunGroundPlane() {
-  drawingRouter.setSunGroundPlane();
 }
 
 function clearSunMeasurements() {
@@ -3256,24 +2963,6 @@ function calculateSunElevation() {
   drawingRouter.calculateSunElevation({ auto: false });
 }
 
-function showSunToolsHelp() {
-  const overlay = document.getElementById('sunHelpOverlay');
-  if (!overlay) return;
-  overlay.classList.add('visible');
-  overlay.setAttribute('aria-hidden', 'false');
-  const closeButton = overlay.querySelector('.sun-help-close');
-  if (closeButton && typeof closeButton.focus === 'function') {
-    closeButton.focus();
-  }
-}
-
-function hideSunToolsHelp() {
-  const overlay = document.getElementById('sunHelpOverlay');
-  if (!overlay) return;
-  overlay.classList.remove('visible');
-  overlay.setAttribute('aria-hidden', 'true');
-}
-
 function undoLast() {
   drawingRouter.undo();
 }
@@ -3282,7 +2971,11 @@ function redoLast() {
   drawingRouter.redo();
 }
 
-function clearAll() {
+async function clearAll() {
+  const count = drawingRouter.geomanLayers.size + [...drawingRouter.konvaManager.panels.values()].reduce((n, panel) => n + panel.shapes.size, 0) + stickyNotes.length;
+  if (!count) return;
+  const ok = await confirmAction(`Delete all ${count} drawings and notes on the map and the photos? This cannot be undone. Photos stay in place.`, 'Delete drawings');
+  if (!ok) return;
   if (Array.isArray(stickyNotes)) {
     const notes = [...stickyNotes];
     notes.forEach(note => {
@@ -3334,28 +3027,6 @@ window.undoLast = undoLast;
 window.redoLast = redoLast;
 window.clearAll = clearAll;
 window.resizeMapCanvas = resizeMapCanvas;
-window.toggleSunToolsPanel = toggleSunToolsPanel;
 window.setSunMeasurementRole = setSunMeasurementRole;
-window.setSunGroundPlane = setSunGroundPlane;
 window.clearSunMeasurements = clearSunMeasurements;
 window.calculateSunElevation = calculateSunElevation;
-window.showSunToolsHelp = showSunToolsHelp;
-window.hideSunToolsHelp = hideSunToolsHelp;
-
-const sunHelpOverlay = document.getElementById('sunHelpOverlay');
-if (sunHelpOverlay) {
-  sunHelpOverlay.addEventListener('click', (event) => {
-    if (event.target === sunHelpOverlay) {
-      hideSunToolsHelp();
-    }
-  });
-}
-
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    const overlay = document.getElementById('sunHelpOverlay');
-    if (overlay && overlay.classList.contains('visible')) {
-      hideSunToolsHelp();
-    }
-  }
-});

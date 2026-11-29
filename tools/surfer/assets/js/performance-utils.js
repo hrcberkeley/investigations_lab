@@ -43,7 +43,7 @@ export class ComputationCache {
       return this.cache.get(key);
     }
 
-    console.log(`⚠ Cache miss, computing: ${key.substring(0, 50)}...`);
+    console.log(`Cache miss, computing: ${key.substring(0, 50)}...`);
     const result = computeFn();
     this.set(key, result);
     return result;
@@ -610,7 +610,7 @@ export class PerformanceMonitor {
     const duration = performance.now() - startTime;
     this.timings.delete(label);
 
-    console.log(`⏱️ ${label}: ${duration.toFixed(2)}ms`);
+    console.log(`${label}: ${duration.toFixed(2)}ms`);
     return duration;
   }
 
@@ -618,7 +618,7 @@ export class PerformanceMonitor {
     if (performance.memory) {
       const used = (performance.memory.usedJSHeapSize / 1048576).toFixed(2);
       const total = (performance.memory.totalJSHeapSize / 1048576).toFixed(2);
-      console.log(`💾 Memory: ${used}MB / ${total}MB`);
+      console.log(`Memory: ${used}MB / ${total}MB`);
     }
   }
 }

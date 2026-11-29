@@ -45,5 +45,28 @@
     return toast;
   }
 
+  // Resolves true when the person presses the confirm button, false otherwise.
+  function confirmAction(message, okLabel = 'Continue') {
+    const dialog = document.getElementById('confirmDialog');
+    if (!dialog || typeof dialog.showModal !== 'function') return Promise.resolve(window.confirm(message));
+    document.getElementById('confirmText').textContent = message;
+    const ok = document.getElementById('confirmOk');
+    const cancel = document.getElementById('confirmCancel');
+    ok.textContent = okLabel;
+    return new Promise((resolve) => {
+      const finish = (result) => {
+        ok.onclick = cancel.onclick = dialog.onclose = null;
+        if (dialog.open) dialog.close();
+        resolve(result);
+      };
+      ok.onclick = () => finish(true);
+      cancel.onclick = () => finish(false);
+      dialog.onclose = () => finish(false);
+      dialog.showModal();
+      cancel.focus();
+    });
+  }
+
   window.showToast = showToast;
+  window.confirmAction = confirmAction;
 })();

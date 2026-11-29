@@ -1,90 +1,36 @@
-/**
- * transcriber-worker.js
- * Runs Whisper transcription in a background thread so the UI never freezes.
- *
- * Message protocol
- * ─────────────────────────────────────────────────────────────────
- * Main → Worker
- *   { type: 'ping' }
- *   { type: 'load',       modelId, deviceType, loadOptions }
- *   { type: 'transcribe', audioData: Float32Array, options }   ← audioData is transferred (zero-copy)
- *
- * Worker → Main
- *   { type: 'pong' }
- *   { type: 'progress',  data }           ← model download/load progress
- *   { type: 'ready' }                     ← model loaded, ready to transcribe
- *   { type: 'chunk',     text }           ← partial result after each 30-s chunk
- *   { type: 'result',    result }         ← final transcription object
- *   { type: 'error',     message }        ← something went wrong
- */
+// Runs Whisper in a background thread so the page stays responsive.
+// Main -> worker: {type:'load', modelId, device, dtype} | {type:'transcribe', audio, options}
+// Worker -> main: {type:'progress', data} | {type:'ready'} | {type:'result', result} | {type:'error', message}
 
-// Lazy-load transformers.js only when the model is first requested.
-// This lets the worker respond to the handshake ping immediately,
-// even on slow connections where the CDN fetch takes a while.
-let tfModule    = null;
-let transcriber = null;
-let loadedModel = null;
+// Keep this version identical to the one named in README.md.
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
-async function getTF() {
-    if (!tfModule) {
-        tfModule = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
-        tfModule.env.allowLocalModels = false;
-        tfModule.env.useBrowserCache  = true;
-    }
-    return tfModule;
-}
+let tf = null, asr = null, loadedKey = null;
 
 self.addEventListener('message', async ({ data }) => {
-    // Handshake — lets the main thread verify the worker loaded correctly.
-    if (data.type === 'ping') {
-        self.postMessage({ type: 'pong' });
-        return;
-    }
-
     try {
-        if (data.type === 'load') {
-            await loadModel(data.modelId, data.deviceType, data.loadOptions);
-        } else if (data.type === 'transcribe') {
-            await runTranscription(data.audioData, data.options);
+        if (data.type === 'load') await load(data);
+        else if (data.type === 'transcribe') {
+            self.postMessage({ type: 'result', result: await asr(data.audio, data.options) });
         }
     } catch (err) {
-        self.postMessage({ type: 'error', message: err.message });
+        self.postMessage({ type: 'error', message: err?.message || String(err) });
     }
 });
 
-async function loadModel(modelId, deviceType, loadOptions = {}) {
-    // Return immediately if the same model is already cached.
-    if (loadedModel === modelId && transcriber) {
-        self.postMessage({ type: 'ready' });
-        return;
+async function load({ modelId, device, dtype }) {
+    const key = `${modelId}|${device}|${dtype}`;
+    if (asr && loadedKey === key) { self.postMessage({ type: 'ready' }); return; }
+    if (!tf) {
+        tf = await import(TRANSFORMERS_URL);
+        tf.env.allowLocalModels = false;
+        tf.env.useBrowserCache = true;
     }
-
-    const { pipeline } = await getTF();
-
-    transcriber = await pipeline(
-        'automatic-speech-recognition',
-        modelId,
-        {
-            device:            deviceType,
-            ...loadOptions,
-            progress_callback: (p) => self.postMessage({ type: 'progress', data: p }),
-        }
-    );
-
-    loadedModel = modelId;
-    self.postMessage({ type: 'ready' });
-}
-
-async function runTranscription(audioData, options) {
-    const result = await transcriber(audioData, {
-        ...options,
-        // Send partial results to the UI after each 30-second chunk.
-        chunk_callback: (chunk) => {
-            if (chunk?.text) {
-                self.postMessage({ type: 'chunk', text: chunk.text });
-            }
-        },
+    if (asr) { await asr.dispose?.(); asr = null; }
+    asr = await tf.pipeline('automatic-speech-recognition', modelId, {
+        device, dtype,
+        progress_callback: (p) => self.postMessage({ type: 'progress', data: p }),
     });
-
-    self.postMessage({ type: 'result', result });
+    loadedKey = key;
+    self.postMessage({ type: 'ready' });
 }

@@ -92,7 +92,7 @@ function runGraphOp({ messageType, completeType, graph, extra = {}, onProgress, 
         // Wire the Cancel button: terminate the worker and resolve as cancelled.
         if (cancelBtn) {
           cancelHandler = () => {
-            console.warn('🛑 Graph analysis cancelled by user');
+            console.warn('Graph analysis cancelled by user');
             manager.terminate(); // kills the worker; next op recreates it
             cleanup();
             resolve(null);

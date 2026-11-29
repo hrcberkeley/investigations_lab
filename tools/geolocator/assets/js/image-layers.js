@@ -10,15 +10,6 @@ Object.defineProperty(window, 'imageLayers', {
 // relied on exact float equality).
 let _imageLayerIdCounter = 0;
 function nextImageLayerId() {
-  if (window.GeolocatorCollaboration && GeolocatorCollaboration.active()) {
-    const bytes = new Uint32Array(2);
-    let id;
-    do {
-      crypto.getRandomValues(bytes);
-      id = (bytes[0] & 0x1fffff) * 4294967296 + bytes[1];
-    } while (!id || imageLayers.some((layer) => layer.id === id));
-    return id;
-  }
   return ++_imageLayerIdCounter;
 }
 let isDraggingLayer = false;
@@ -29,8 +20,10 @@ let dragOffsetY = 0;
 let resizeStartX = 0;
 let resizeStartY = 0;
 let resizeStartScale = 1;
-let resizeStartLayerX = 0;
-let resizeStartLayerY = 0;
+// The corner opposite the grabbed handle, in image pixels and in world coordinates; it stays put while resizing.
+let resizeAnchorLocal = null;
+let resizeAnchorWorld = null;
+const RESIZE_ANCHORS = { tl: [1, 1], tr: [0, 1], bl: [1, 0], br: [0, 0] };
 const MAX_IMAGE_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_FILE_BYTES = 45 * 1024 * 1024;
 const MAX_IMAGE_LAYER_COUNT = 12;
@@ -39,10 +32,6 @@ const MAX_TOTAL_IMAGE_PIXELS = 60000000;
 
 function canReadImageFile(file) {
   if (!/^image\/(?:png|jpeg|webp|gif|bmp|avif|heic|heif)$/i.test(file.type)) return false;
-  if (window.GeolocatorCollaboration && GeolocatorCollaboration.active() && file.size > 10 * 1024 * 1024) {
-    showToast(`"${file.name}" exceeds the 10 MB live-session image limit. End the session to add it to a saved project.`, { type: 'error' });
-    return false;
-  }
   if (file.size > MAX_IMAGE_FILE_BYTES) {
     showToast(`"${file.name}" is larger than the 25 MB upload limit.`, { type: 'error' });
     return false;
@@ -76,10 +65,6 @@ function canAddImageBatch(files) {
     showToast('Image layers are limited to 45 MB in total to keep the app responsive.', { type: 'error' });
     return false;
   }
-  if (window.GeolocatorCollaboration && GeolocatorCollaboration.active() && totalBytes > 14 * 1024 * 1024) {
-    showToast('Live-session image layers are limited to 14 MB in total. End the session to add more images.', { type: 'error' });
-    return false;
-  }
   return true;
 }
 
@@ -97,6 +82,39 @@ function readImageFile(file) {
   });
 }
 
+function showImageCanvas() {
+  if (imageLayers.length > 0) return;
+  document.querySelector('.no-image').style.display = 'none';
+  document.querySelector('.image-canvas-container').style.display = 'block';
+  imagePanel.classList.remove('hidden');
+  initializeCanvas();
+}
+
+// Scales a new image down (never up) so it fits the part of the canvas currently in view, and centres it.
+function fitLayerToViewer(layer) {
+  const width = imageCanvas.width;
+  const height = imageCanvas.height;
+  if (!width || !height || !layer.image.width || !layer.image.height) return;
+  const viewW = width / imageZoom;
+  const viewH = height / imageZoom;
+  const fit = 0.95 * Math.min(viewW / layer.image.width, viewH / layer.image.height);
+  layer.scale = Math.max(0.1, Math.min(1, fit));
+  layer.x = -imagePanX / imageZoom + (viewW - layer.image.width * layer.scale) / 2;
+  layer.y = -imagePanY / imageZoom + (viewH - layer.image.height * layer.scale) / 2;
+}
+
+function addFittedLayer(name, image) {
+  showImageCanvas();
+  const layer = { id: nextImageLayerId(), name, image, x: 0, y: 0, opacity: 1.0, visible: true, scale: 1.0, rotation: 0 };
+  imageLayers.push(layer);
+  if (typeof markProjectDirty === 'function') markProjectDirty();
+  updateLayersList();
+  initializeCanvas();
+  fitLayerToViewer(layer);
+  redrawAllLayers();
+  return layer;
+}
+
 async function addImageFiles(files) {
   const imageFiles = files.filter(canReadImageFile);
   if (imageFiles.length === 0) {
@@ -112,27 +130,7 @@ async function addImageFiles(files) {
         showToast('Image layers are limited to 60 megapixels in total to keep the app responsive.', { type: 'error' });
         break;
       }
-      const layer = {
-        id: nextImageLayerId(),
-        name: file.name,
-        image: img,
-        x: 50,
-        y: 50,
-        opacity: 1.0,
-        visible: true,
-        scale: 1.0,
-        rotation: 0
-      };
-      imageLayers.push(layer);
-      if (typeof markProjectDirty === 'function') markProjectDirty();
-      updateLayersList();
-      if (imageLayers.length === 1) {
-        document.querySelector('.no-image').style.display = 'none';
-        document.querySelector('.image-canvas-container').style.display = 'flex';
-        imagePanel.classList.remove('hidden');
-        initializeCanvas();
-      }
-      redrawAllLayers();
+      addFittedLayer(file.name, img);
     } catch (error) {
       showToast(error.message, { type: 'error' });
     }
@@ -147,9 +145,7 @@ const drawingLayerRegistry = (() => {
     image: 'Image Canvas',
     'map-overlay': 'Map Overlay',
     map: 'Map',
-    view3d: '3D View',
-    peakfinder: 'Peak Finder',
-    streetview: 'Street View'
+    view3d: '3D View'
   };
 
   const SHAPE_LABELS = {
@@ -166,16 +162,16 @@ const drawingLayerRegistry = (() => {
   };
 
   const SHAPE_ICONS = {
-    rect: '▭',
-    rectangle: '▭',
-    ellipse: '⬭',
-    circle: '⭕',
-    line: '／',
-    polyline: '〰️',
-    polygon: '⬡',
-    arrow: '➜',
-    freehand: '✏️',
-    marker: '📍'
+    rect: 'Rect',
+    rectangle: 'Rect',
+    ellipse: 'Ell',
+    circle: 'Circ',
+    line: 'Line',
+    polyline: 'Line',
+    polygon: 'Poly',
+    arrow: 'Arr',
+    freehand: 'Free',
+    marker: 'Pin'
   };
 
   function toTitleCase(value) {
@@ -200,8 +196,7 @@ const drawingLayerRegistry = (() => {
   function iconForShape(shapeType, panelKey) {
     const normalized = shapeType ? shapeType.toString().toLowerCase() : '';
     if (SHAPE_ICONS[normalized]) return SHAPE_ICONS[normalized];
-    if (panelKey === 'map' || panelKey === 'map-overlay') return '🗺️';
-    return '✏️';
+    return 'Draw';
   }
 
   function nextCounter(panelKey, shapeType) {
@@ -620,18 +615,23 @@ function initializeCanvas() {
   imageCanvas.style.width = container.clientWidth + 'px';
   imageCanvas.style.height = container.clientHeight + 'px';
 
+  // The drawing overlay may have been created while the container was hidden (size 0).
+  const overlay = window.drawingRouter && drawingRouter.konvaManager && drawingRouter.konvaManager.getPanel('image');
+  if (overlay) overlay.resize();
+
   // Sync the Konva overlay after canvas resize
   if (typeof syncImageOverlay === 'function') {
     syncImageOverlay();
   }
 }
 
-window.addEventListener('resize', () => {
+// The viewer changes size when the window, the panel split or the layers list changes.
+new ResizeObserver(() => {
   if (imageLayers.length > 0) {
     initializeCanvas();
     redrawAllLayers();
   }
-});
+}).observe(imageViewer);
 
 imageUpload.addEventListener('change', (e) => {
   const files = Array.from(e.target.files);
@@ -641,34 +641,9 @@ imageUpload.addEventListener('change', (e) => {
 
 function addProtractorImage() {
   const img = new Image();
-  img.onload = () => {
-    const layer = {
-      id: nextImageLayerId(),
-      name: 'Protractor',
-      image: img,
-      x: 50,
-      y: 50,
-      opacity: 1.0,
-      visible: true,
-      scale: 1.0,
-      rotation: 0
-    };
-
-    imageLayers.push(layer);
-    if (typeof markProjectDirty === 'function') markProjectDirty();
-    updateLayersList();
-
-    if (imageLayers.length === 1) {
-      document.querySelector('.no-image').style.display = 'none';
-      document.querySelector('.image-canvas-container').style.display = 'flex';
-      imagePanel.classList.remove('hidden');
-      initializeCanvas();
-    }
-
-    redrawAllLayers();
-  };
+  img.onload = () => addFittedLayer('Protractor', img);
   img.onerror = () => {
-    showToast('Failed to load the protractor image.', { type: 'error' });
+    showToast('The protractor image could not be loaded.', { type: 'error' });
   };
   img.src = 'protractor.png';
 }
@@ -761,7 +736,7 @@ function updateLayersList() {
   const hasDrawings = drawingLayers.length > 0;
 
   if (!hasImages && !hasDrawings) {
-    list.innerHTML = '<p class="no-layers">No layers yet</p>';
+    list.innerHTML = '<p class="no-layers hint">Photos and drawings will be listed here.</p>';
     return;
   }
 
@@ -774,7 +749,8 @@ function updateLayersList() {
 
     const preview = document.createElement('div');
     preview.className = 'layer-preview drawing-preview';
-    preview.textContent = layer.icon || '✏️';
+    preview.textContent = layer.icon || 'Draw';
+    preview.setAttribute('aria-hidden', 'true');
     div.appendChild(preview);
 
     const info = document.createElement('div');
@@ -799,8 +775,9 @@ function updateLayersList() {
 
     const removeBtn = document.createElement('button');
     removeBtn.className = 'layer-btn';
-    removeBtn.textContent = '×';
-    removeBtn.title = 'Remove drawing';
+    removeBtn.type = 'button';
+    removeBtn.textContent = 'Remove';
+    removeBtn.setAttribute('aria-label', `Remove ${layer.name}`);
     removeBtn.onclick = (event) => removeDrawingLayer(layer.id, event);
     controls.appendChild(removeBtn);
 
@@ -826,16 +803,14 @@ function updateLayersList() {
     }
 
     div.innerHTML = `
-      <span class="layer-visibility" onclick="toggleLayerVisibility(${layer.id}, event)" title="${layer.visible ? 'Hide' : 'Show'}">
-        ${layer.visible ? '👁️' : '🚫'}
-      </span>
-      <img class="layer-preview" src="${canvas.toDataURL()}" alt="preview"/>
+      <img class="layer-preview" src="${canvas.toDataURL()}" alt=""/>
       <div class="layer-info">
         <div class="layer-name" title="${escapeLayerHtml(layer.name)}">${escapeLayerHtml(layer.name)}</div>
       </div>
+      <button class="layer-btn" type="button" onclick="toggleLayerVisibility(${layer.id}, event)">${layer.visible ? 'Hide' : 'Show'}</button>
       <div class="layer-controls">
         <div class="layer-control-row">
-          <span class="control-label">Opacity:</span>
+          <span class="control-label">Opacity</span>
           <input type="range" min="0" max="100" value="${layer.opacity * 100}"
                  onchange="updateLayerOpacity(${layer.id}, this.value)"
                  oninput="updateLayerOpacity(${layer.id}, this.value)"
@@ -843,7 +818,7 @@ function updateLayersList() {
                  title="Opacity: ${Math.round(layer.opacity * 100)}%"/>
         </div>
         <div class="layer-control-row">
-          <span class="control-label">Scale:</span>
+          <span class="control-label">Scale</span>
           <input type="range" min="10" max="300" value="${layer.scale * 100}"
                  onchange="updateLayerScale(${layer.id}, this.value)"
                  oninput="updateLayerScale(${layer.id}, this.value)"
@@ -851,17 +826,17 @@ function updateLayersList() {
                  title="Scale: ${Math.round(layer.scale * 100)}%"/>
         </div>
         <div class="layer-control-row">
-          <span class="control-label">Rotation:</span>
-          <button class="layer-btn" onclick="rotateLayerLeft(${layer.id}, event)" title="Rotate left 5°">↶</button>
-          <button class="layer-btn" onclick="rotateLayerRight(${layer.id}, event)" title="Rotate right 5°">↷</button>
-          <button class="layer-btn" onclick="rotateLayerFineLeft(${layer.id}, event)" title="Rotate left 1°">↶</button>
-          <button class="layer-btn" onclick="rotateLayerFineRight(${layer.id}, event)" title="Rotate right 1°">↷</button>
-          <button class="layer-btn" onclick="resetLayerRotation(${layer.id}, event)" title="Reset rotation">⟲</button>
+          <span class="control-label">Rotate</span>
+          <button class="layer-btn" type="button" onclick="rotateLayerLeft(${layer.id}, event)" aria-label="Rotate 5 degrees anticlockwise">-5°</button>
+          <button class="layer-btn" type="button" onclick="rotateLayerFineLeft(${layer.id}, event)" aria-label="Rotate 1 degree anticlockwise">-1°</button>
+          <button class="layer-btn" type="button" onclick="rotateLayerFineRight(${layer.id}, event)" aria-label="Rotate 1 degree clockwise">+1°</button>
+          <button class="layer-btn" type="button" onclick="rotateLayerRight(${layer.id}, event)" aria-label="Rotate 5 degrees clockwise">+5°</button>
+          <button class="layer-btn" type="button" onclick="resetLayerRotation(${layer.id}, event)">Reset</button>
         </div>
         <div class="layer-control-row">
-          <button class="layer-btn" onclick="moveLayerUp(${layer.id}, event)" title="Move up">▲</button>
-          <button class="layer-btn" onclick="moveLayerDown(${layer.id}, event)" title="Move down">▼</button>
-          <button class="layer-btn" onclick="removeLayer(${layer.id}, event)" title="Remove">×</button>
+          <button class="layer-btn" type="button" onclick="moveLayerUp(${layer.id}, event)">Move up</button>
+          <button class="layer-btn" type="button" onclick="moveLayerDown(${layer.id}, event)">Move down</button>
+          <button class="layer-btn" type="button" onclick="removeLayer(${layer.id}, event)">Remove</button>
         </div>
       </div>
     `;
@@ -1009,8 +984,12 @@ function moveLayerDown(layerId, event) {
   }
 }
 
-function removeLayer(layerId, event) {
+async function removeLayer(layerId, event) {
   if (event) event.stopPropagation();
+  const target = imageLayers.find((l) => l.id === layerId);
+  if (!target) return;
+  const ok = await confirmAction(`Remove "${target.name}" with the drawings and notes attached to it? This cannot be undone.`, 'Remove');
+  if (!ok) return;
   if (typeof markProjectDirty === 'function') markProjectDirty();
   const removedShapes = new Set();
   const removedNotes = new Set(
@@ -1036,7 +1015,7 @@ function removeLayer(layerId, event) {
   updateLayersList();
 
   if (imageLayers.length === 0) {
-    document.querySelector('.no-image').style.display = 'flex';
+    document.querySelector('.no-image').style.display = '';
     document.querySelector('.image-canvas-container').style.display = 'none';
   } else {
     redrawAllLayers();
@@ -1131,7 +1110,8 @@ function redrawAllLayers() {
 }
 
 function getResizeHandle(x, y, layer) {
-  const handleSize = 8;
+  // Handles are drawn 8 screen pixels wide at any zoom, so hit-test them in screen pixels too.
+  const handleSize = 8 / imageZoom;
   const w = layer.image.width * layer.scale;
   const h = layer.image.height * layer.scale;
 
@@ -1224,8 +1204,9 @@ function handleImageCanvasPointerDown(e) {
           resizeStartX = coords.x;
           resizeStartY = coords.y;
           resizeStartScale = selectedLayer.scale;
-          resizeStartLayerX = selectedLayer.x;
-          resizeStartLayerY = selectedLayer.y;
+          const [ax, ay] = RESIZE_ANCHORS[handle];
+          resizeAnchorLocal = { x: ax * selectedLayer.image.width, y: ay * selectedLayer.image.height };
+          resizeAnchorWorld = layerCoordsToWorld(resizeAnchorLocal, selectedLayer);
           return;
         }
       }
@@ -1288,29 +1269,19 @@ function handleImageCanvasPointerMove(e) {
   } else if (isResizingLayer && selectedLayerId) {
     const layer = imageLayers.find(l => l.id === selectedLayerId);
     if (layer) {
-      const dx = coords.x - resizeStartX;
-      const dy = coords.y - resizeStartY;
-
-      let scaleChange = 0;
-
-      if (resizeHandle === 'br') {
-        scaleChange = (dx + dy) / (layer.image.width + layer.image.height);
-      } else if (resizeHandle === 'tl') {
-        scaleChange = (-dx - dy) / (layer.image.width + layer.image.height);
-        const newScale = Math.max(0.1, resizeStartScale + scaleChange);
-        layer.x = resizeStartLayerX - (newScale - resizeStartScale) * layer.image.width;
-        layer.y = resizeStartLayerY - (newScale - resizeStartScale) * layer.image.height;
-      } else if (resizeHandle === 'tr') {
-        scaleChange = (dx - dy) / (layer.image.width + layer.image.height);
-        const newScale = Math.max(0.1, resizeStartScale + scaleChange);
-        layer.y = resizeStartLayerY - (newScale - resizeStartScale) * layer.image.height;
-      } else if (resizeHandle === 'bl') {
-        scaleChange = (-dx + dy) / (layer.image.width + layer.image.height);
-        const newScale = Math.max(0.1, resizeStartScale + scaleChange);
-        layer.x = resizeStartLayerX - (newScale - resizeStartScale) * layer.image.width;
-      }
+      // Pointer movement in the photo's own axes, so handles work the same on a rotated photo.
+      const angle = (layer.rotation || 0) * Math.PI / 180;
+      const wx = coords.x - resizeStartX;
+      const wy = coords.y - resizeStartY;
+      const dx = wx * Math.cos(angle) + wy * Math.sin(angle);
+      const dy = -wx * Math.sin(angle) + wy * Math.cos(angle);
+      const [ax, ay] = RESIZE_ANCHORS[resizeHandle];
+      const scaleChange = ((ax ? -dx : dx) + (ay ? -dy : dy)) / (layer.image.width + layer.image.height);
 
       layer.scale = Math.max(0.1, Math.min(3, resizeStartScale + scaleChange));
+      const anchor = layerCoordsToWorld(resizeAnchorLocal, layer);
+      layer.x += resizeAnchorWorld.x - anchor.x;
+      layer.y += resizeAnchorWorld.y - anchor.y;
       redrawAllLayers();
       syncDrawingsWithLayer(layer.id);
       if (typeof syncStickyNotesWithImageLayer === 'function') syncStickyNotesWithImageLayer(layer.id);
@@ -1351,8 +1322,10 @@ imageCanvas.addEventListener('pointerdown', (e) => {
   handleImageCanvasPointerDown(e);
 });
 
-imageCanvas.addEventListener('mousemove', (e) => {
-  handleImageCanvasPointerMove(e);
+// On window, so a drag or resize keeps going when the pointer crosses the drawing overlay
+// (it starts taking events once the panel is focused mid-press) or leaves the canvas.
+window.addEventListener('mousemove', (e) => {
+  if (e.target === imageCanvas || isDraggingLayer || isResizingLayer) handleImageCanvasPointerMove(e);
 });
 
 imageCanvas.addEventListener('pointermove', (e) => {

@@ -49,9 +49,9 @@ export function updateCoach() {
   } else if (networkType === 'mention') {
     hint = `Mention networks highlight attention-giving. Are hubs amplifying each other, or bridging clusters?`;
   } else if (networkType === 'photoTag') {
-    hint = `📷 Instagram photo tag network: see who tags whom in photos. This reveals collaboration and relationship patterns.`;
+    hint = `Instagram photo tag network: see who tags whom in photos. This reveals collaboration and relationship patterns.`;
   } else if (networkType === 'location') {
-    hint = `📍 Instagram location network: where are users posting from? Shared locations can indicate coordinated campaigns or events.`;
+    hint = `Instagram location network: where are users posting from? Shared locations can indicate coordinated campaigns or events.`;
   } else {
     hint = `Hashtag usage view shows which tags carry engagement; hubs suggest narrative anchors.`;
   }
@@ -98,9 +98,9 @@ export function renderLegend() {
 
   if (mode === 'risk') {
     legendContent.innerHTML = `
-      <div class="risk-ramp" role="img" aria-label="CIB risk score colour scale: amber for lower scores grading to deep red for the highest.">
+      <div class="risk-ramp" role="img" aria-label="Coordination score colour scale: amber for lower scores grading to deep red for the highest.">
         <div class="risk-ramp-bar"></div>
-        <div class="risk-ramp-labels"><span>Lower</span><span>CIB score</span><span>Higher</span></div>
+        <div class="risk-ramp-labels"><span>Lower</span><span>Coordination score</span><span>Higher</span></div>
       </div>
       <div class="legend-item"><div class="legend-dot" style="background:#d1d5db;"></div><span>Not flagged</span></div>
       <div class="legend-note">Flagged accounts shade amber → red by score. Open the table view for exact, sortable scores.</div>
@@ -199,24 +199,24 @@ export function renderPostHTML(p) {
     const postCode = p?.data?.code || p?.code || p?.data?.pk;
     const username = a?.uniqueId || p?.data?.user?.username;
     postUrl = postCode ? (username ? `https://www.instagram.com/${username}/p/${postCode}/` : `https://www.instagram.com/p/${postCode}/`) : null;
-    platformIcon = '📷';
+    platformIcon = '';
   } else if (platform === 'tiktok') {
     profileUrl = a?.uniqueId ? `https://www.tiktok.com/@${a.uniqueId}` : null;
     const username = a?.uniqueId;
     const videoId = p?.data?.id || p?.id;
     postUrl = (username && videoId) ? `https://www.tiktok.com/@${username}/video/${videoId}` :
       (p?.tiktok_url || p?.data?.tiktok_url || p?.data?.webVideoUrl || p?.data?.shareUrl || null);
-    platformIcon = '🎵';
+    platformIcon = '';
   } else if (platform === 'twitter') {
     profileUrl = a?.uniqueId ? `https://x.com/${a.uniqueId}` : null;
     const username = a?.uniqueId;
     const tweetId = p?.data?.id || p?.id;
     postUrl = (username && tweetId) ? `https://x.com/${username}/status/${tweetId}` : null;
-    platformIcon = '🐦';
+    platformIcon = '';
   } else {
     profileUrl = null;
     postUrl = null;
-    platformIcon = '❓';
+    platformIcon = '';
   }
 
   const capRaw = (p?.data?.desc || '').slice(0, 220);
@@ -225,13 +225,13 @@ export function renderPostHTML(p) {
   const t = p?.data?.createTime ? new Date(p.data.createTime * 1000).toLocaleString() : '';
 
   const location = p?.data?._instagram?.location;
-  const locationText = location ? ` · 📍 ${escapeHtml(location.name)}` : '';
+  const locationText = location ? ` · ${escapeHtml(location.name)}` : '';
 
   const safePostUrl = safeExternalUrl(postUrl);
   const safeUsername = escapeHtml(a.uniqueId || '(unknown user)');
 
   const postLink = safePostUrl
-    ? `<a href="${escapeAttr(safePostUrl)}" target="_blank" rel="noopener" style="color:#059669; text-decoration:underline; font-weight:600;">🔗 view post</a>`
+    ? `<a href="${escapeAttr(safePostUrl)}" target="_blank" rel="noopener" style="color:#059669; text-decoration:underline; font-weight:600;">view post</a>`
     : `<span style="color:#9ca3af; font-size:0.75rem;">no link available</span>`;
 
   return `<div style="padding:.6rem .6rem; border:1px solid #eee; border-radius:8px; margin:.45rem 0;">
@@ -304,7 +304,7 @@ function openComparisonView(primaryNode, comparisonUsername) {
         </div>
         ${primaryNode.suspicious ? `
         <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:0.5rem; margin-bottom:0.5rem; font-size:0.75rem;">
-          <div style="font-weight:700; color:#991b1b;">⚠️ CIB Risk: ${primaryNode.cibScore}/100</div>
+          <div style="font-weight:700; color:#991b1b;">Coordination score: ${primaryNode.cibScore}/100</div>
         </div>
         ` : ''}
         <div style="margin-top:0.75rem; margin-bottom:0.5rem; font-weight:700;">Example posts (${primaryPosts.length})</div>
@@ -322,7 +322,7 @@ function openComparisonView(primaryNode, comparisonUsername) {
         </div>
         ${comparisonNode.suspicious ? `
         <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:0.5rem; margin-bottom:0.5rem; font-size:0.75rem;">
-          <div style="font-weight:700; color:#991b1b;">⚠️ CIB Risk: ${comparisonNode.cibScore}/100</div>
+          <div style="font-weight:700; color:#991b1b;">Coordination score: ${comparisonNode.cibScore}/100</div>
         </div>
         ` : ''}
         <div style="margin-top:0.75rem; margin-bottom:0.5rem; font-weight:700;">Example posts (${comparisonPosts.length})</div>
@@ -360,7 +360,7 @@ export function openNodeModal(node) {
   let prefix = '';
   if (node.type === 'user') prefix = '@';
   else if (node.type === 'hashtag') prefix = '#';
-  else if (node.type === 'location') prefix = '📍';
+  else if (node.type === 'location') prefix = '';
   if (modalTitle) modalTitle.textContent = `${prefix}${String(node.label || node.id)}`;
 
   // Coordination-network-specific modal
@@ -370,14 +370,14 @@ export function openNodeModal(node) {
       l => l.source === node.id || l.target === node.id
     );
     const signalLabels = {
-      sync: '⏱ Synchronized posting',
-      semantic: '🤖 Semantic similarity',
-      template: '📋 Template captions',
-      urls: '🔗 Shared rare URLs',
-      repost: '🔁 Co-amplified accounts',
-      hashtags: '#️⃣ Shared rare hashtags',
-      username: '👤 Similar usernames',
-      creation: '🏭 Clustered creation',
+      sync: 'Synchronized posting',
+      semantic: 'Semantic similarity',
+      template: 'Template captions',
+      urls: 'Shared rare URLs',
+      repost: 'Co-amplified accounts',
+      hashtags: '#Shared rare hashtags',
+      username: 'Similar usernames',
+      creation: 'Clustered creation',
     };
     // Group partners by signal type
     const bySignal = new Map();
@@ -395,7 +395,7 @@ export function openNodeModal(node) {
 
     let partnersHTML = '';
     if (bySignal.size === 0) {
-      partnersHTML = '<div style="color:#6b7280; font-size:0.85rem;">No coordination partners — flagged by solo indicators only (rhythm, volume, night posting).</div>';
+      partnersHTML = '<div style="color:#6b7280; font-size:0.85rem;">No links to other flagged accounts. This account was flagged by signals about its own posting (such as rhythm, volume or posting around the clock).</div>';
     } else {
       for (const [sig, partners] of bySignal) {
         const label = signalLabels[sig] || sig;
@@ -414,11 +414,11 @@ export function openNodeModal(node) {
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:8px;">
         <div><div class="small" style="color:#6b7280;">Type</div><div><b>${escapeHtml(node.type)}</b></div></div>
         <div><div class="small" style="color:#6b7280;">Degree</div><div><b>${nodeLinks.length} partner${nodeLinks.length !== 1 ? 's' : ''}</b></div></div>
-        ${score !== undefined ? `<div><div class="small" style="color:#6b7280;">CIB Risk Score</div><div><b style="color:#991b1b;">${score}/100</b></div></div>` : ''}
+        ${score !== undefined ? `<div><div class="small" style="color:#6b7280;">Coordination score</div><div><b style="color:#991b1b;">${score}/100</b></div></div>` : ''}
       </div>
       ${reasons.length ? `
       <div class="warning-box" style="margin:.5rem 0;">
-        <div style="font-weight:700; color:#991b1b; margin-bottom:.3rem;">⚠️ CIB Indicators</div>
+        <div style="font-weight:700; color:#991b1b; margin-bottom:.3rem;">Signals</div>
         <ul style="margin:0; padding-left:1.2rem; list-style:disc; font-size:0.8rem; color:#7f1d1d;">
           ${reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}
         </ul>
@@ -467,7 +467,7 @@ export function openNodeModal(node) {
     : '';
 
   let cibReasonsHTML = '';
-  if (node.suspicious && node.cibReasons) {
+  if (node.cibReasons && node.cibReasons.length) {
     cibReasonsHTML = node.cibReasons.map(reason => {
       const multiUserPattern = /^((?:Synchronized posting|Rare hashtag combinations|Similar username pattern|Semantically similar captions|Template caption)[^:]*with:\s*)(.+)$/;
       const multiUserMatch = reason.match(multiUserPattern);
@@ -518,14 +518,18 @@ export function openNodeModal(node) {
 
     ${node.suspicious ? `
     <div class="warning-box" style="margin:.5rem 0;">
-      <div style="font-weight:700; color:#991b1b; margin-bottom:.4rem;">⚠️ CIB DETECTED (Risk Score: ${node.cibScore}/100)</div>
+      <div style="font-weight:700; color:#991b1b; margin-bottom:.4rem;">Flagged (coordination score ${node.cibScore}/100)</div>
       <div style="font-size:0.75rem; color:#7f1d1d; margin-bottom:.3rem;"><b>Indicators triggered:</b></div>
       <ul style="margin:0; padding-left:1.2rem; list-style:disc;">
         ${cibReasonsHTML}
       </ul>
       <p style="margin-top:.4rem;"><strong>Note:</strong> These are behavioral indicators. Verify with manual inspection before drawing conclusions.</p>
     </div>
-    ` : ''}
+    ` : (cibReasonsHTML ? `
+    <div class="note" style="margin:.5rem 0;">
+      <div style="font-weight:700; margin-bottom:.3rem;">Not flagged: these signals do not meet the flagging rule</div>
+      <ul style="margin:0; padding-left:1.2rem; list-style:disc;">${cibReasonsHTML}</ul>
+    </div>` : '')}
 
     <div class="small" style="background:#fff7ed; border:1px solid #fde7c7; padding:.6rem .7rem; border-radius:8px; margin:.4rem 0;">
       <b>Why it matters:</b> ${escapeHtml(teach)}
@@ -566,7 +570,7 @@ export function showNodeInfo(node) {
   if (node.followers !== undefined) html += `<div class="info-row"><span class="info-label">Followers:</span> <span class="info-value">${(node.followers || 0).toLocaleString()}</span></div>`;
   if (node.count !== undefined) html += `<div class="info-row"><span class="info-label">Usage:</span> <span class="info-value">${node.count} posts</span></div>`;
   if (node.suspicious) {
-    html += `<div class="info-row"><span class="cib-indicator">⚠️ SUSPICIOUS ACTIVITY</span></div>`;
+    html += `<div class="info-row"><span class="cib-indicator">SUSPICIOUS ACTIVITY</span></div>`;
     const score = node.cibScore || (cibDetection?.userScores?.get(node.id));
     if (score) html += `<div class="info-row"><span class="info-label">CIB Score:</span> <span class="cib-score">${score}/100</span></div>`;
     const reasons = cibDetection?.userReasons?.get(node.id);

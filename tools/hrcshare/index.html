@@ -1,798 +1,552 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>HRC Share: direct, private file transfer</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File transfer · Investigations Lab</title>
+<link rel="stylesheet" href="../shared/toolkit.css">
+<script>try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <style>
-  :root {
-    /* UC Berkeley official palette */
-    --berkeley-blue: #003262;   /* primary */
-    --california-gold: #FDB515; /* primary accent */
-    --founders-rock: #3B7EA1;   /* secondary */
-    --medalist: #C4820E;        /* secondary */
-
-    --bg: #f4f6f8;
-    --panel: #ffffff;
-    --ink: #14202b;
-    --muted: #5a6b78;
-    --border: #d6dde3;
-    --ok: #1a7f37;
-    --warn: #9a6700;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg); color: var(--ink);
-    min-height: 100vh;
-  }
-
-  /* Header band in Berkeley Blue with gold rule */
-  header {
-    background: var(--berkeley-blue);
-    color: #fff;
-    border-bottom: 4px solid var(--california-gold);
-    padding: 1.1rem 1.5rem;
-    display: flex; align-items: center; justify-content: space-between;
-    flex-wrap: wrap; gap: .75rem;
-  }
-  .brand { display: flex; align-items: baseline; gap: .6rem; }
-  .brand .mark {
-    font-weight: 800; font-size: 1.35rem; letter-spacing: -.01em;
-  }
-  .brand .mark .gold { color: var(--california-gold); }
-  .brand .org { font-size: .78rem; color: #c9d6e2; font-weight: 500; }
-  header button.howbtn {
-    background: var(--california-gold); color: var(--berkeley-blue);
-    border: none; border-radius: 8px; padding: .55rem 1rem;
-    font-weight: 700; cursor: pointer; font-size: .85rem;
-  }
-  header button.howbtn:hover { background: #ffc83d; }
-
-  .wrap { display: flex; justify-content: center; padding: 1.5rem; }
-  .card {
-    width: 100%; max-width: 620px; background: var(--panel);
-    border: 1px solid var(--border); border-radius: 14px; padding: 2rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,.06);
-  }
-  h1 { font-size: 1.3rem; margin: 0 0 .25rem; color: var(--berkeley-blue); }
-  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 1.5rem; line-height: 1.5; }
-	  .hidden { display: none !important; }
-
-	  .lane {
-	    border: 1px solid var(--border); border-radius: 10px; padding: .85rem;
-	    margin: 0 0 1.25rem; background: #fbfcfd;
-	  }
-	  .laneHead {
-	    display: flex; justify-content: space-between; gap: .75rem; align-items: baseline;
-	    margin-bottom: .65rem;
-	  }
-	  .laneHead h2 { margin: 0; color: var(--berkeley-blue); font-size: .9rem; }
-	  .laneHead span { color: var(--muted); font-size: .74rem; }
-	  .laneBtns { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-	  .laneBtn {
-	    background: #fff; color: var(--ink); border: 2px solid var(--border);
-	    border-radius: 8px; text-align: left; padding: .75rem; font-size: .84rem;
-	  }
-	  .laneBtn.active { border-color: var(--founders-rock); background: #eef5f9; }
-	  .laneBtn:hover { background: #f7fafc; }
-	  .laneBtn .d { display: block; color: var(--muted); font-weight: 400; font-size: .74rem; margin-top: .25rem; line-height: 1.35; }
-	  .laneBtn:disabled { opacity: .65; cursor: not-allowed; }
-
-	  .roles { display: flex; gap: .75rem; margin-bottom: 1.5rem; }
-  .roleBtn {
-    flex: 1; background: #fff; border: 2px solid var(--border);
-    color: var(--ink); border-radius: 10px; padding: 1rem; cursor: pointer;
-    font-weight: 700; font-size: .95rem; transition: border-color .15s, background .15s;
-    text-align: left;
-  }
-  .roleBtn:hover { border-color: var(--founders-rock); background: #f7fafc; }
-  .roleBtn .d { display: block; font-weight: 400; font-size: .78rem; color: var(--muted); margin-top: .35rem; }
-
-  .step { margin-bottom: 1.25rem; }
-  .step h3 {
-    font-size: .82rem; text-transform: uppercase; letter-spacing: .04em;
-    color: var(--berkeley-blue); margin: 0 0 .5rem; font-weight: 700;
-  }
-  .step.muted { opacity: .4; pointer-events: none; }
-
-	  #dropZone {
-	    display: block;
-	    border: 2px dashed var(--border); border-radius: 12px; padding: 2rem 1rem;
-	    text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
-	  }
-  #dropZone.drag { border-color: var(--founders-rock); background: #eef5f9; }
-  #dropZone p { margin: .5rem 0 0; color: var(--muted); font-size: .85rem; }
-  .pick {
-    display: inline-block; background: var(--berkeley-blue); color: #fff;
-    padding: .55rem 1.05rem; border-radius: 8px; font-weight: 700;
-  }
-  input[type=file] { display: none; }
-
-  textarea {
-    width: 100%; min-height: 84px; background: #fbfcfd; border: 1px solid var(--border);
-    color: var(--ink); border-radius: 8px; padding: .65rem; font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: .72rem; resize: vertical; word-break: break-all;
-  }
-  .row { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
-  button {
-    background: var(--berkeley-blue); color: #fff; border: none; border-radius: 8px;
-    padding: .6rem 1.1rem; font-weight: 700; cursor: pointer; font-size: .85rem;
-  }
-  button:hover { background: #00254a; }
-  button.gold { background: var(--california-gold); color: var(--berkeley-blue); }
-  button.gold:hover { background: #ffc83d; }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-
-  #status { margin-top: 1rem; font-size: .85rem; color: var(--muted); min-height: 1.2em; }
-  #status.ok { color: var(--ok); font-weight: 600; }
-  #status.warn { color: var(--warn); font-weight: 600; }
-
-  .fname { font-weight: 700; font-size: 1.05rem; color: var(--berkeley-blue); }
-  .fmeta { color: var(--muted); font-size: .85rem; margin-bottom: 1rem; }
-  progress { width: 100%; height: 12px; border-radius: 6px; }
-  progress::-webkit-progress-bar { background: #e9eef2; border-radius: 6px; }
-  progress::-webkit-progress-value { background: var(--california-gold); border-radius: 6px; }
-  progress::-moz-progress-bar { background: var(--california-gold); border-radius: 6px; }
-  #progressLabel { font-size: .8rem; color: var(--muted); margin-top: .5rem; }
-  #downloadLink {
-    display: inline-block; margin-top: 1rem; background: var(--california-gold); color: var(--berkeley-blue);
-    padding: .55rem 1.05rem; border-radius: 8px; text-decoration: none; font-weight: 700;
-  }
-	  .hint { font-size: .78rem; color: var(--muted); margin: .35rem 0 0; line-height: 1.45; }
-	  .verifyBox {
-	    border: 1px solid #b6d2e2; background: #eef7fb; border-radius: 10px;
-	    padding: .95rem; margin-top: .6rem;
-	  }
-	  .verifyCode {
-	    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 1.65rem;
-	    font-weight: 800; color: var(--berkeley-blue); letter-spacing: .08em;
-	    margin: .35rem 0;
-	  }
-
-  /* Visible security disclaimer */
-  .disclaimer {
-    border: 1px solid #e7c200;
-    background: #fff8e6;
-    border-left: 5px solid var(--california-gold);
-    border-radius: 8px;
-    padding: .9rem 1.1rem;
-    margin: 0 0 1.5rem;
-    font-size: .85rem;
-    line-height: 1.55;
-  }
-  .disclaimer .dtitle {
-    display: flex; align-items: center; gap: .45rem;
-    font-weight: 800; color: var(--berkeley-blue); margin-bottom: .4rem;
-    font-size: .9rem;
-  }
-  .disclaimer ul { margin: .4rem 0 .2rem; padding-left: 1.15rem; }
-  .disclaimer li { margin: .25rem 0; }
-  .disclaimer a { color: var(--founders-rock); font-weight: 700; cursor: pointer; }
-  .disclaimer .more {
-    background: none; border: none; color: var(--founders-rock);
-    font-weight: 700; cursor: pointer; padding: 0; font-size: .85rem; text-decoration: underline;
-  }
-
-  footer.foot {
-    text-align: center; font-size: .75rem; color: var(--muted);
-    padding: 1.5rem; line-height: 1.6;
-  }
-  footer.foot strong { color: var(--berkeley-blue); }
-
-  /* ---- How-it-works modal ---- */
-  .overlay {
-    position: fixed; inset: 0; background: rgba(0,18,40,.55);
-    display: flex; align-items: flex-start; justify-content: center;
-    padding: 2rem 1rem; overflow-y: auto; z-index: 50;
-  }
-  .modal {
-    background: #fff; max-width: 780px; width: 100%; border-radius: 14px;
-    border-top: 6px solid var(--california-gold); overflow: hidden;
-  }
-  .modal-head {
-    background: var(--berkeley-blue); color: #fff; padding: 1.1rem 1.5rem;
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .modal-head h2 { margin: 0; font-size: 1.15rem; }
-  .modal-head button {
-    background: transparent; border: 1px solid rgba(255,255,255,.4); color: #fff;
-    border-radius: 8px; padding: .4rem .8rem; font-weight: 700;
-  }
-  .modal-body { padding: 1.5rem; }
-  .modal-body h3 { color: var(--berkeley-blue); font-size: 1rem; margin: 1.4rem 0 .5rem; }
-  .modal-body h3:first-child { margin-top: 0; }
-  .modal-body p { line-height: 1.6; font-size: .92rem; margin: .5rem 0; }
-  .modal-body ol { line-height: 1.6; font-size: .92rem; padding-left: 1.2rem; }
-  .modal-body li { margin: .4rem 0; }
-  .keypt {
-    background: #fff8e6; border-left: 4px solid var(--california-gold);
-    padding: .85rem 1rem; border-radius: 0 8px 8px 0; margin: 1rem 0; font-size: .9rem; line-height: 1.55;
-  }
-  .tabs { display: flex; gap: .5rem; margin: 1.25rem 0 .75rem; border-bottom: 2px solid var(--border); }
-  .tab {
-    background: transparent; color: var(--muted); border: none; border-bottom: 3px solid transparent;
-    padding: .5rem .85rem; font-weight: 700; cursor: pointer; border-radius: 0; font-size: .85rem;
-  }
-  .tab.active { color: var(--berkeley-blue); border-bottom-color: var(--california-gold); }
-  .codewrap { position: relative; }
-  pre.source {
-    background: #0e1116; color: #e6edf3; border-radius: 8px; padding: 1rem;
-    overflow: auto; max-height: 460px; font-size: .72rem; line-height: 1.5;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: pre;
-  }
-  .copySrc {
-    position: absolute; top: .6rem; right: .6rem; background: var(--california-gold);
-    color: var(--berkeley-blue); padding: .35rem .7rem; font-size: .75rem;
-  }
+  .statusline{flex:none;min-height:34px;padding:7px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:13.5px;color:var(--ink-2)}
+  .statusline:empty{display:none}
+  .statusline.ok{color:var(--good);font-weight:600}
+  .statusline.warn{color:var(--warn);font-weight:600}
+  textarea{width:100%;min-height:96px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface);color:var(--ink);padding:8px;font:12.5px/1.4 var(--mono);resize:vertical;word-break:break-all}
+  .stack{display:grid;gap:8px;margin-top:22px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  fieldset{border:0;margin:0 0 14px;padding:0;display:grid;gap:8px}
+  legend{font-size:13.5px;font-weight:700;margin-bottom:6px;padding:0}
+  .mode:has(input:checked){border-color:var(--pri);box-shadow:0 0 0 1px var(--pri),inset 3px 0 0 var(--accent)}
+  #moreOpts{margin-top:22px}
+  #moreOpts:has(input[name=net][value=lan]:checked) #netCheck{display:none}
+  .join{display:grid;gap:8px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .join strong{font-size:17px;font-weight:700;font-stretch:85%}
+  .verify{margin-top:18px;padding:14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2);display:grid;gap:8px}
+  .vcode{font:600 28px var(--mono);letter-spacing:.08em}
+  .xfer{max-width:720px;margin:0 auto;padding-block:48px 72px}
+  .xfer h2{margin:10px 0 8px;font-size:clamp(24px,3.4vw,34px);line-height:1.05;font-weight:760;font-stretch:72%;overflow-wrap:anywhere}
+  progress{width:100%;height:14px;margin-top:18px;accent-color:var(--pri)}
+  dialog{max-width:780px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;padding:0;background:var(--surface);color:var(--ink)}
+  dialog::backdrop{background:rgba(0,18,40,.55)}
+  .dlg-h{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+  .dlg-h h2{margin:0;font-size:20px;font-weight:760;font-stretch:72%}
+  .dlg-b{padding:4px 22px 22px;max-width:72ch}
+  .dlg-b h3{margin:22px 0 6px;font-size:16px}
+  pre.source{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:420px;font:12px/1.5 var(--mono);white-space:pre}
+  @media (max-width:820px){.imp,.rev{grid-template-columns:minmax(0,1fr);gap:24px}}
 </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span class="mark">HRC <span class="gold">Share</span></span>
-      <span class="org">UC Berkeley Human Rights Center</span>
-    </div>
-    <button class="howbtn" id="openHow">How does this work?</button>
+<div class="app">
+  <header class="bar">
+    <button class="brand" id="brand" type="button" title="Start over">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/></svg>
+      <b>Investigations Lab</b><span>File transfer</span>
+    </button>
+    <div class="sp"></div>
+    <button class="btn" id="openHow" type="button">How it works</button>
   </header>
+  <div class="statusline" id="status" role="status" aria-live="polite"></div>
 
-  <div class="wrap">
-    <div class="card">
-      <h1>Send a file directly, with no server in the middle</h1>
-	      <p class="sub">HRC Share moves a file straight from your browser to the other person's browser. The file is never uploaded to any server, never stored anywhere, and never passes through HRC or anyone else. You connect by swapping two short codes.</p>
+  <!-- Screen 1: choose a file or join a transfer -->
+  <main class="screen wrap" id="scrStart">
+    <div class="imp">
+      <div>
+        <p class="eyebrow">Investigations Lab · File transfer</p>
+        <h1>Send a file straight to another browser</h1>
+        <p class="lede">Choose a file and this page writes an invite code for you to send to the other person, who opens this same page, pastes it in and sends you a reply code. The file then travels directly between the two browsers, encrypted in transit, and is never uploaded or stored anywhere else. In the default same-network mode the page contacts no server at all once it has loaded; the across-networks option under More options asks a public Google server to help the two browsers find each other.</p>
+        <div class="drop" id="dropZone">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M8 4h12l6 6v20H8z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M20 4v6h6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 26V15m-4.5 4.5L17 15l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <strong>Drop the file you want to send</strong>
+          <span class="muted">or</span>
+          <button class="btn pri lg" type="button" id="pick">Choose a file to send</button>
+          <input type="file" id="fileInput" hidden aria-label="File to send">
+        </div>
 
-	      <div class="disclaimer" role="note">
-	        <div class="dtitle">⚠ Before you rely on this, understand what it does and doesn't protect</div>
-	        HRC Share keeps your file off the cloud and encrypts it while it travels between the two browsers. It does <strong>not</strong> make you anonymous or protect the file once it arrives. In particular:
-        <ul>
-          <li><strong>The codes are the weak point.</strong> Send the invite and reply codes over a channel you already trust (an encrypted messenger). Anyone who can intercept and alter both codes could insert themselves into the transfer.</li>
-          <li><strong>Your network address is exposed.</strong> The two devices reveal their IP addresses to each other (and to a third-party lookup service) so they can connect. This is private, not anonymous. It is not Tor.</li>
-          <li><strong>The received file is unprotected.</strong> It arrives as an ordinary, unencrypted file on the other person's device, which may be backed up, shared, compromised, or seized.</li>
-        </ul>
-	        <button class="more" id="openHowFromDisclaimer">Read the full security explanation →</button>
-	      </div>
-
-	      <div class="lane" id="laneChooser">
-	        <div class="laneHead">
-	          <h2>Security lane</h2>
-	          <span id="laneLock">Switch any time before transfer starts.</span>
-	        </div>
-	        <div class="laneBtns">
-	          <button class="laneBtn active" id="laneClassic" data-mode="classic">Classic
-	            <span class="d">Fastest flow. The codes are trusted exactly as exchanged.</span></button>
-	          <button class="laneBtn" id="laneHardened" data-mode="hardened">Hardened
-	            <span class="d">Adds a verification code both people compare before sending.</span></button>
-	        </div>
-	      </div>
-
-	      <div class="lane" id="networkCheck">
-	        <div class="laneHead">
-	          <h2>Network check</h2>
-	          <span>See if this device can reach others directly.</span>
-	        </div>
-	        <button id="checkNetworkBtn" class="laneBtn" style="width:100%;">Check network</button>
-	        <p class="hint">Tests whether this browser can discover its public address. Restrictive networks may still fail if the other side is also restricted.</p>
-	      </div>
-
-	      <!-- Role chooser -->
-	      <div id="roleChooser" class="roles">
-        <button class="roleBtn" id="beSender">I'm sending a file
-          <span class="d">You have the file. Start here.</span></button>
-        <button class="roleBtn" id="beReceiver">I'm receiving a file
-          <span class="d">Someone is sending you a file.</span></button>
+        <details class="fsec" id="moreOpts">
+          <summary class="fsec-h">More options: network and verification</summary>
+          <fieldset>
+            <legend>Network</legend>
+            <label class="mode"><input type="radio" name="net" value="lan" checked><strong>Same network only</strong><span>Both devices are on the same Wi-Fi, office network or VPN. No outside server is involved.</span></label>
+            <label class="mode"><input type="radio" name="net" value="stun"><strong>Across networks</strong><span>The devices are on different networks, for example two homes. A Google server helps them find each other.</span></label>
+            <p class="hint">Same network means no outside server ever sees either address, while across networks asks a public Google STUN server to help the two browsers find each other, which reveals both IP addresses to Google.</p>
+            <div class="row" id="netCheck">
+              <button class="btn sm" type="button" id="checkNetworkBtn">Test this network</button>
+              <span class="hint">The test asks Google's STUN server for this device's public address, to see whether a direct connection is likely to work.</span>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Verification</legend>
+            <label class="mode"><input type="radio" name="lane" value="classic" checked><strong>Trust the codes as exchanged</strong><span>The transfer starts as soon as the two browsers connect.</span></label>
+            <label class="mode"><input type="radio" name="lane" value="hardened"><strong>Compare a verification code first</strong><span>Both screens show a six-digit code that you compare by voice or a second chat before anything is sent. If someone altered the codes in transit, the two numbers will differ.</span></label>
+          </fieldset>
+          <p class="hint">The receiver's page follows whatever you choose here, because the choice travels inside the invite code.</p>
+        </details>
       </div>
 
-      <!-- SENDER -->
-      <div id="senderFlow" class="hidden">
-        <div class="step" id="s1">
-          <h3>Step 1: Choose the file</h3>
-          <label id="dropZone" for="fileInput">
-            <span class="pick">Choose a file</span>
-            <p>or drag &amp; drop it here</p>
-          </label>
-          <input type="file" id="fileInput" />
+      <aside class="imp-side">
+        <div class="join">
+          <p class="eyebrow">Receiving a file</p>
+          <strong>Join a transfer</strong>
+          <label class="fld" for="offerIn"><span>Invite code from the sender</span></label>
+          <textarea id="offerIn" placeholder="Paste the whole invite code here"></textarea>
+          <div><button class="btn" type="button" id="readOffer">Read the invite</button></div>
+          <p class="hint">The invite code is read in this browser; nothing is contacted until you accept.</p>
         </div>
-        <div class="step muted" id="s2">
-          <h3>Step 2: Send your invite code to the other person</h3>
-          <textarea id="offerOut" readonly placeholder="Generating…"></textarea>
-          <div class="row"><button id="copyOffer" class="gold">Copy invite code</button></div>
-          <p class="hint">Send this whole code to the receiver however you like (encrypted chat, email). It may take a few seconds to appear while your browser maps its network paths.</p>
+        <div class="note">
+          <p style="margin:0 0 6px"><strong>What this does not protect.</strong> The two devices learn each other's IP address, so the transfer is private but not anonymous; if you must hide your location, use OnionShare, which runs over Tor. Anyone who can alter both codes on their way could sit in the middle of the transfer, so send them over a channel you trust or turn on the verification code. Once the file arrives it is an ordinary, unencrypted file on the other device.</p>
+          <button class="lnk" type="button" id="openSecurity">Read the full security explanation</button>
         </div>
-	        <div class="step muted" id="s3">
-	          <h3>Step 3: Paste their reply code, then connect</h3>
-	          <textarea id="answerIn" placeholder="Paste the receiver's reply code…"></textarea>
-	          <div class="row"><button id="acceptAnswer">Connect</button></div>
-	        </div>
-	        <div class="step muted hidden" id="s4">
-	          <h3>Step 4: Compare the verification code</h3>
-	          <div class="verifyBox">
-	            <div class="hint">Use a trusted second channel, such as voice or an encrypted chat, to confirm the receiver sees this exact code. The file will not send until you confirm.</div>
-	            <div class="verifyCode" id="senderAuthCode">------</div>
-	            <div class="row"><button id="confirmSenderAuth" class="gold">I confirmed the code matches</button></div>
-	          </div>
-	        </div>
-	      </div>
-
-      <!-- RECEIVER -->
-      <div id="receiverFlow" class="hidden">
-        <div class="step" id="r1">
-          <h3>Step 1: Paste the sender's invite code</h3>
-          <textarea id="offerIn" placeholder="Paste the invite code the sender gave you…"></textarea>
-          <div class="row"><button id="acceptOffer">Generate reply</button></div>
-        </div>
-	        <div class="step muted" id="r2">
-	          <h3>Step 2: Send your reply code back to the sender</h3>
-	          <textarea id="answerOut" readonly placeholder="Generating…"></textarea>
-	          <div class="row"><button id="copyAnswer" class="gold">Copy reply code</button></div>
-	          <p class="hint" id="replyHint">Send this back to the sender. Once they paste it and click Connect, the transfer begins automatically.</p>
-	        </div>
-	        <div class="step muted hidden" id="r3">
-	          <h3>Step 3: Compare the verification code</h3>
-	          <div class="verifyBox">
-	            <div class="hint">Confirm the sender sees this exact code before accepting the file. If it differs, stop and make fresh codes.</div>
-	            <div class="verifyCode" id="receiverAuthCode">------</div>
-	            <div class="row"><button id="confirmReceiverAuth" class="gold">I confirmed the code matches</button></div>
-	          </div>
-	        </div>
-	      </div>
-
-      <!-- TRANSFER -->
-      <div id="transfer" class="hidden">
-        <div class="fname" id="fileName"></div>
-        <div class="fmeta" id="fileMeta"></div>
-        <progress id="progress" value="0" max="100"></progress>
-        <div id="progressLabel"></div>
-        <a id="downloadLink" class="hidden"></a>
-      </div>
-
-      <div id="status"></div>
+      </aside>
     </div>
-  </div>
+  </main>
 
-  <footer class="foot">
-    <strong>HRC Share</strong> · UC Berkeley Human Rights Center<br/>
-    Peer-to-peer over WebRTC · encrypted in transit · no server, no storage, no accounts<br/>
-    Open and inspectable. The entire program is visible under "How does this work?"
-  </footer>
-
-  <!-- How-it-works modal -->
-  <div class="overlay hidden" id="howOverlay">
-    <div class="modal">
-      <div class="modal-head">
-        <h2>How HRC Share works</h2>
-        <button id="closeHow">Close</button>
+  <!-- Screen 2a: sender checks size and swaps codes -->
+  <main class="screen wrap" id="scrSend" hidden>
+    <div class="rev">
+      <div>
+        <p class="eyebrow">Sending · step 2 of 3</p>
+        <h2 id="sendName"></h2>
+        <ul class="checks" id="sendChecks"></ul>
+        <div class="stack">
+          <label class="fld" for="offerOut"><span>Your invite code</span></label>
+          <textarea id="offerOut" readonly placeholder="Building the invite code. This can take a few seconds."></textarea>
+          <p class="hint">Send the whole code to the receiver over a channel you trust, such as an encrypted messenger.</p>
+          <div><button class="btn" type="button" id="copyOffer" disabled>Copy invite code</button></div>
+        </div>
+        <div class="stack">
+          <label class="fld" for="answerIn"><span>Reply code from the receiver</span></label>
+          <textarea id="answerIn" placeholder="Paste the receiver's reply code here"></textarea>
+          <div><button class="btn pri lg" type="button" id="acceptAnswer" disabled>Connect and send</button></div>
+        </div>
+        <div class="verify" id="senderVerify" hidden>
+          <p class="hint">Confirm over a second channel, such as a phone call, that the receiver sees exactly this code. Nothing is sent until you confirm.</p>
+          <div class="vcode" id="senderAuthCode" aria-label="Verification code">------</div>
+          <div><button class="btn pri" type="button" id="confirmSenderAuth">The codes match, send the file</button></div>
+        </div>
       </div>
-      <div class="modal-body">
-        <h3>The short version</h3>
-        <p>When you send a file with most tools, the file is uploaded to a company's server, sits there for a while, and the other person downloads it from that server. The company, in principle, has your file.</p>
-	        <p>HRC Share does not work that way. Your file goes <strong>directly</strong> from your browser to the other person's browser, over a private connection the two browsers build between themselves. Nothing is uploaded to a server, no account is needed, and HRC Share keeps no server-side copy or account state.</p>
+      <aside class="rev-side">
+        <p class="note">Keep this tab open until the transfer finishes. If the connection drops partway there is no resume, and you will need to start over with new codes.</p>
+      </aside>
+    </div>
+  </main>
 
-        <div class="keypt">
-          Because there is no server holding the file, there is no central copy for anyone to subpoena, leak, hack, or quietly scan. The file exists only on the two devices at the two ends. (That also means the protection ends at those two devices, which the security section below covers.)
+  <!-- Screen 2b: receiver checks size and replies -->
+  <main class="screen wrap" id="scrRecv" hidden>
+    <div class="rev">
+      <div>
+        <p class="eyebrow">Receiving · step 2 of 3</p>
+        <h2 id="recvName"></h2>
+        <ul class="checks" id="recvChecks"></ul>
+        <div class="stack">
+          <div><button class="btn pri lg" type="button" id="acceptOffer">Create a reply code</button></div>
+          <p class="hint" id="acceptHint"></p>
         </div>
-
-        <h3>How the connection gets made</h3>
-        <p>The one tricky part is that two browsers don't normally know how to find each other across the internet. Most tools solve this with a "matchmaker" server. HRC Share avoids even that by having the two people do the introduction by hand. That's the two codes you copy and paste:</p>
-        <ol>
-          <li>The sender picks a file. Their browser writes an <strong>invite code</strong>, a block of text describing how to reach it.</li>
-          <li>The sender passes that code to the receiver (over whatever channel they already trust).</li>
-          <li>The receiver pastes it in, and their browser writes a <strong>reply code</strong> describing how to reach <em>them</em>.</li>
-          <li>The receiver sends the reply code back. The sender pastes it and clicks Connect.</li>
-          <li>Now each browser knows how to reach the other. They open a direct, encrypted channel and the file streams across it.</li>
-	        </ol>
-	        <p>Those two codes <em>are</em> the introduction. Once they've been swapped, the browsers talk only to each other.</p>
-
-	        <h3>Classic and hardened lanes</h3>
-	        <p>The classic lane keeps the original flow: after the invite and reply codes are pasted, the transfer starts as soon as the browser connection opens. This is fastest, but it relies completely on the channel used to exchange the codes.</p>
-	        <p>The hardened lane adds one more stop before the file moves. After both codes are exchanged, both browsers hash the offer and answer together and display the same short verification code. Both people should compare that code over a trusted second channel. If an attacker changed the connection codes in transit, the verification code will not match. This still depends on a comparison channel the attacker cannot silently edit.</p>
-
-        <h3 id="securitySection">Security caveats: please read this part</h3>
-        <p>HRC Share gives you two real protections: your file is never placed on a third party's server in the cloud, and the connection between the two browsers is encrypted while the file travels (using a web standard called WebRTC, which encrypts the link automatically). Those are meaningful. They are also the limit of what this tool does. It is important to be clear about what it does <strong>not</strong> protect against, so you can decide whether it fits your situation.</p>
-
-        <div class="keypt">
-          Short version: HRC Share keeps your file off the cloud and scrambles it in transit. It does not make you anonymous, does not verify who is on the other end, and does not protect the file once it lands on the other person's device.
+        <div class="stack" id="replyBlock" hidden>
+          <label class="fld" for="answerOut"><span>Your reply code</span></label>
+          <textarea id="answerOut" readonly></textarea>
+          <p class="hint" id="replyHint">Send this whole code back to the sender. The transfer starts once they paste it and connect.</p>
+          <div><button class="btn" type="button" id="copyAnswer">Copy reply code</button></div>
         </div>
-
-	        <p><strong>1. The codes you swap are the real trust anchor.</strong> The encryption keys that secure the transfer are carried inside the invite and reply codes themselves. In the classic lane, the security of the whole transfer rests on the channel you use to exchange those codes. If someone can intercept and alter both codes in transit (a classic interception attack), they can quietly substitute their own and end up sitting in the middle of your transfer, able to read the file while each side believes they are talking to the other. The hardened lane helps catch this by showing a shared verification code before transfer, but only if both people compare that code through a channel the attacker cannot silently edit.</p>
-
-        <p><strong>2. Your network address is exposed, so this is private but not anonymous.</strong> For two browsers to find each other, each side learns the other's IP address, and a free public "address lookup" service (called STUN) also sees your IP. Your file's contents stay hidden, but someone observing the network (an internet provider, a network administrator, a well-resourced adversary) can generally see that your device connected to the other device and roughly how much data moved. If hiding the fact that two parties communicated, or hiding your location, matters for your safety, this tool is not the right choice and you should look at something built for anonymity, such as tools that route over Tor.</p>
-
-        <p><strong>3. There is no check on who is at the other end.</strong> Nothing in HRC Share verifies the identity of the person you are connected to. You are trusting that whoever gave you the code is who you believe them to be. The tool cannot confirm that for you.</p>
-
-        <p><strong>4. The received file is unprotected once it arrives.</strong> The encryption applies only while the file is in transit. After it lands, it is an ordinary file sitting on the other person's device, with no protection of its own. That device might be backed up to a cloud service, shared with others, infected with malware, or physically seized. The same is true of your own copy. If the file is sensitive, consider encrypting it yourself (for example in a password-protected archive) before sending, and share the password separately.</p>
-
-        <p><strong>5. Everything depends on both devices being trustworthy.</strong> No transfer tool can protect against a compromised device. Malware, a keylogger, a malicious browser extension, or screen-recording on either end defeats the protections described here. Keep both devices as secure as you can.</p>
-
-        <p><strong>6. No delivery guarantee.</strong> If the connection drops partway, the transfer simply fails; there is no resume and no copy held anywhere to retry from. You would start over.</p>
-
-        <p>If, after reading this, the tradeoffs fit what you need (sending one file to one person you are already in contact with, without handing it to a cloud provider), HRC Share does that job well. If they don't, that is exactly the kind of judgment this section is meant to help you make.</p>
-
-        <h3>Other limits</h3>
-        <p>This direct approach can fail on some heavily restricted networks (certain corporate or institutional firewalls) where the two browsers simply cannot reach each other without a relay, which this no-server version deliberately does not include. It also handles one file per session. For most situations, sending one file to one person you are already in contact with, it works well.</p>
-
-        <h3>The complete source code</h3>
-        <p>For full transparency, the entire program, everything that runs when you open this page, is shown below. There is nothing else: no hidden backend, no external code beyond the public address-lookup service named in it. You're welcome to read it, save it, host it yourself, or have someone you trust review it.</p>
-
-        <div class="tabs">
-          <button class="tab active" data-tab="full">Full page source</button>
+        <div class="verify" id="receiverVerify" hidden>
+          <p class="hint">Confirm over a second channel that the sender sees exactly this code. If it differs, stop and start over with new codes.</p>
+          <div class="vcode" id="receiverAuthCode" aria-label="Verification code">------</div>
+          <div><button class="btn pri" type="button" id="confirmReceiverAuth">The codes match, accept the file</button></div>
         </div>
-        <div class="codewrap">
-          <button class="copySrc" id="copySrc">Copy</button>
-          <pre class="source" id="sourceView">Loading source…</pre>
-        </div>
+      </div>
+      <aside class="rev-side">
+        <p class="note">Only accept files from someone you were expecting. The file arrives unchecked, so open it with the same care as any download.</p>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Screen 3: the transfer -->
+  <main class="screen wrap" id="scrXfer" hidden>
+    <div class="xfer">
+      <p class="eyebrow" id="xferRole">Transfer · step 3 of 3</p>
+      <h2 id="fileName"></h2>
+      <p class="hint" id="fileMeta"></p>
+      <progress id="progress" value="0" max="100" aria-label="Transfer progress"></progress>
+      <p class="hint" id="progressLabel" aria-live="polite"></p>
+      <div class="row" style="margin-top:18px">
+        <a class="btn pri lg" id="downloadLink" hidden></a>
+        <button class="btn" type="button" id="again">Start another transfer</button>
       </div>
     </div>
+  </main>
+</div>
+
+<dialog id="howDlg" aria-labelledby="howTitle">
+  <div class="dlg-h"><h2 id="howTitle">How the file transfer works</h2><button class="btn" type="button" id="closeHow">Close</button></div>
+  <div class="dlg-b">
+    <h3>The short version</h3>
+    <p>Most file-sharing services upload your file to a company's server, where it sits until the other person downloads it. This page does not. The file goes directly from your browser to the other person's browser over an encrypted connection the two browsers build between themselves, so there is no central copy for anyone to subpoena, leak or scan. The protection also ends at those two devices.</p>
+    <h3>How the connection gets made</h3>
+    <p>Two browsers usually need a matchmaking server to find each other. This page leaves it out and has the two people make the introduction by hand. The sender's browser writes an invite code describing how to reach it, along with the file's name and size; the receiver pastes it in, and their browser writes a reply code describing how to reach them. Once the sender pastes the reply, the browsers connect directly and the file streams across.</p>
+    <h3>Same network or across networks</h3>
+    <p>In the default same-network mode the browsers only offer their local addresses, so no outside server is involved, and the connection works when both devices share a Wi-Fi, office network or VPN. Across networks, each browser asks Google's public STUN server (stun.l.google.com) for its public address, which lets devices in different places connect but reveals both IP addresses to Google. Neither mode sends the file through a relay, so some strict corporate or institutional networks will not connect at all.</p>
+    <h3 id="securitySection">Security caveats</h3>
+    <p>The tool gives two real protections: the file is never placed on a third party's server, and the connection is encrypted in transit by WebRTC, the browser standard it uses. These are the limits of what it does.</p>
+    <p><strong>The codes are the trust anchor.</strong> The encryption keys travel inside the invite and reply codes. Someone who can intercept and alter both codes could substitute their own and read the file while each side believes it is talking to the other. The verification code option catches this, as long as you compare the numbers over a channel the attacker cannot silently edit.</p>
+    <p><strong>This is private, not anonymous.</strong> Each side learns the other's IP address, and in across-networks mode Google sees both. Someone watching the network, such as an internet provider or a network administrator, can generally see that the two devices connected and roughly how much data moved. If hiding who communicated or where you are matters for your safety, use a tool built for anonymity, such as OnionShare, which runs over Tor.</p>
+    <p><strong>Nothing checks who is at the other end.</strong> You are trusting that the person who sent you a code is who you believe them to be.</p>
+    <p><strong>The received file is unprotected once it lands.</strong> It is an ordinary file on the other device, which may be backed up, shared, infected or seized. If the file is sensitive, encrypt it yourself before sending, for example in a password-protected archive, and share the password separately.</p>
+    <p><strong>Both devices must be trustworthy.</strong> Malware, a malicious browser extension or screen recording on either end defeats every protection described here.</p>
+    <h3>Other limits</h3>
+    <p>The page sends one file to one person per session, and a dropped connection cannot be resumed. Chrome and Edge write the incoming file straight to disk. Firefox and Safari cannot, so they hold the whole file in memory until it is complete, and files over about 500 MB can crash the receiving tab there.</p>
+    <h3>The complete source code</h3>
+    <p>Everything that runs on this page is shown below, fetched from the page's own address so it is exactly what is running. You can read it, save it, host it yourself or have someone you trust review it.</p>
+    <div class="row" style="margin-bottom:8px"><button class="btn sm" type="button" id="copySrc">Copy source</button></div>
+    <pre class="source" id="sourceView" tabindex="0" aria-label="Page source">Loading the source.</pre>
   </div>
+</dialog>
 
 <script>
 (() => {
   "use strict";
 
-  // Public STUN address-lookup only. No TURN relay and no signaling server:
-  // the two people introduce their browsers by hand via the copied codes.
-  const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
-
+  // Only used in "across networks" mode. No TURN relay and no signaling server.
+  const STUN = [{ urls: "stun:stun.l.google.com:19302" }];
   const CHUNK_SIZE = 16 * 1024;
   const BUFFER_HIGH = 8 * 1024 * 1024;
   const BUFFER_LOW = 1 * 1024 * 1024;
+  const MEM_LIMIT = 500 * 1024 * 1024; // practical ceiling when the file is held in memory
+  const canStream = typeof window.showSaveFilePicker === "function";
 
   const $ = (id) => document.getElementById(id);
-	  const els = {
-	    laneClassic: $("laneClassic"), laneHardened: $("laneHardened"), laneLock: $("laneLock"),
-	    roleChooser: $("roleChooser"), senderFlow: $("senderFlow"), receiverFlow: $("receiverFlow"),
-	    beSender: $("beSender"), beReceiver: $("beReceiver"),
-	    fileInput: $("fileInput"), dropZone: $("dropZone"),
-	    s2: $("s2"), s3: $("s3"), s4: $("s4"), r2: $("r2"), r3: $("r3"),
-	    offerOut: $("offerOut"), copyOffer: $("copyOffer"),
-	    answerIn: $("answerIn"), acceptAnswer: $("acceptAnswer"), senderAuthCode: $("senderAuthCode"), confirmSenderAuth: $("confirmSenderAuth"),
-	    offerIn: $("offerIn"), acceptOffer: $("acceptOffer"),
-	    answerOut: $("answerOut"), copyAnswer: $("copyAnswer"), replyHint: $("replyHint"), receiverAuthCode: $("receiverAuthCode"), confirmReceiverAuth: $("confirmReceiverAuth"),
-	    transfer: $("transfer"), fileName: $("fileName"), fileMeta: $("fileMeta"),
-    progress: $("progress"), progressLabel: $("progressLabel"),
-    downloadLink: $("downloadLink"), status: $("status"),
-    openHow: $("openHow"), closeHow: $("closeHow"), howOverlay: $("howOverlay"),
-    sourceView: $("sourceView"), copySrc: $("copySrc"),
-    checkNetworkBtn: $("checkNetworkBtn"),
-  };
+  const screens = ["scrStart", "scrSend", "scrRecv", "scrXfer"].map($);
+  const show = (id) => screens.forEach((s) => { s.hidden = s.id !== id; });
 
-	  let pc = null, channel = null, role = null, pendingFile = null;
-	  let mode = "classic", transferStarted = false, channelOpen = false, peerConfirmed = false;
-	  let localDescription = null, remoteDescription = null, receiverReady = false;
+  let pc = null, channel = null, role = null, pendingFile = null, writer = null;
+  let lane = "classic", net = "lan", invite = null;
+  let transferStarted = false, channelOpen = false, peerConfirmed = false, receiverReady = false, remoteReady = false;
+  let localDescription = null, remoteDescription = null;
 
-  const setStatus = (t, cls) => { els.status.textContent = t; els.status.className = cls || ""; };
+  const setStatus = (t, cls) => { $("status").textContent = t; $("status").className = "statusline " + (cls || ""); };
   const fmtBytes = (n) => n < 1024 ? n + " B"
-    : n < 1024**2 ? (n/1024).toFixed(1) + " KB"
-    : n < 1024**3 ? (n/1024**2).toFixed(1) + " MB"
-    : (n/1024**3).toFixed(2) + " GB";
+    : n < 1024 ** 2 ? (n / 1024).toFixed(1) + " KB"
+    : n < 1024 ** 3 ? (n / 1024 ** 2).toFixed(1) + " MB"
+    : (n / 1024 ** 3).toFixed(2) + " GB";
+  let lastStep = -1;
   const setProgress = (s, t) => {
-    const pct = t ? Math.floor((s/t)*100) : 0;
-    els.progress.value = pct;
-    els.progressLabel.textContent = `${fmtBytes(s)} / ${fmtBytes(t)} (${pct}%)`;
+    const pct = t ? Math.floor((s / t) * 100) : 100;
+    $("progress").value = pct;
+    // Update the live text in 5% steps so screen readers are not flooded.
+    const step = Math.floor(pct / 5);
+    if (step !== lastStep) { lastStep = step; $("progressLabel").textContent = `${fmtBytes(s)} of ${fmtBytes(t)} (${pct}%)`; }
   };
-	  const showTransfer = () => els.transfer.classList.remove("hidden");
-	  const enable = (el) => el.classList.remove("muted");
-	  const disable = (el) => el.classList.add("muted");
+  const checks = (ul, items) => {
+    $(ul).innerHTML = "";
+    for (const [cls, text] of items) {
+      const li = document.createElement("li");
+      li.className = "ck " + cls;
+      li.innerHTML = `<span class="ic" aria-hidden="true">${cls === "ok" ? "✓" : "!"}</span><span></span>`;
+      li.lastChild.textContent = text;
+      $(ul).append(li);
+    }
+  };
+  const netText = (n) => n === "lan"
+    ? "Same network only: no outside server is contacted, so both devices must share a network or VPN."
+    : "Across networks: Google's STUN server helps the browsers connect and sees both IP addresses.";
+  const laneText = (l) => l === "hardened"
+    ? "You will compare a six-digit verification code before the file moves."
+    : "The transfer starts as soon as the browsers connect, without a verification code.";
 
-	  const enc = (obj) => btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
-	  const dec = (str) => JSON.parse(decodeURIComponent(escape(atob(str.trim()))));
+  const enc = (obj) => btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+  const dec = (str) => JSON.parse(decodeURIComponent(escape(atob(str.trim()))));
 
-	  async function digestCode(offer, answer) {
-	    const canonical = JSON.stringify({ offer: offer.sdp, answer: answer.sdp });
-	    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
-	    const view = new DataView(digest);
-	    const code = String(view.getUint32(0) % 1000000).padStart(6, "0");
-	    return code.slice(0, 3) + " " + code.slice(3);
-	  }
+  async function digestCode(offer, answer) {
+    const canonical = JSON.stringify({ offer: offer.sdp, answer: answer.sdp });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+    const code = String(new DataView(digest).getUint32(0) % 1000000).padStart(6, "0");
+    return code.slice(0, 3) + " " + code.slice(3);
+  }
 
-	  function lockLane() {
-	    transferStarted = true;
-	    els.laneClassic.disabled = true;
-	    els.laneHardened.disabled = true;
-	    els.laneLock.textContent = "Locked because transfer has started.";
-	  }
+  function resetSession() {
+    if (pc) pc.close();
+    if (writer) writer.abort().catch(() => {});
+    pc = channel = role = pendingFile = writer = invite = null;
+    transferStarted = channelOpen = peerConfirmed = receiverReady = remoteReady = false;
+    localDescription = remoteDescription = null; lastStep = -1;
+    ["offerOut", "answerIn", "offerIn", "answerOut"].forEach((id) => { $(id).value = ""; });
+    ["senderVerify", "receiverVerify", "replyBlock", "downloadLink"].forEach((id) => { $(id).hidden = true; });
+    $("senderAuthCode").textContent = $("receiverAuthCode").textContent = "------";
+    ["confirmSenderAuth", "confirmReceiverAuth", "acceptOffer"].forEach((id) => { $(id).disabled = false; });
+    $("copyOffer").disabled = $("acceptAnswer").disabled = true;
+    $("progress").value = 0; $("progressLabel").textContent = ""; $("fileInput").value = "";
+    const a = $("downloadLink"); if (a.href) URL.revokeObjectURL(a.href); a.removeAttribute("href");
+    setStatus("");
+    show("scrStart");
+  }
 
-	  function resetSession() {
-	    if (pc) pc.close();
-	    pc = null; channel = null; role = null; pendingFile = null;
-	    transferStarted = false; channelOpen = false; peerConfirmed = false;
-	    localDescription = null; remoteDescription = null; receiverReady = false;
-	    [els.senderFlow, els.receiverFlow, els.transfer, els.s4, els.r3, els.downloadLink].forEach((el) => el.classList.add("hidden"));
-	    [els.s2, els.s3, els.s4, els.r2, els.r3].forEach(disable);
-	    els.roleChooser.classList.remove("hidden");
-	    els.offerOut.value = ""; els.answerIn.value = ""; els.offerIn.value = ""; els.answerOut.value = "";
-	    els.senderAuthCode.textContent = "------"; els.receiverAuthCode.textContent = "------";
-	    els.confirmSenderAuth.disabled = false; els.confirmReceiverAuth.disabled = false;
-	    els.fileName.textContent = ""; els.fileMeta.textContent = ""; els.progressLabel.textContent = "";
-	    els.progress.value = 0; els.downloadLink.removeAttribute("href"); els.downloadLink.removeAttribute("download");
-	  }
+  function maybeSend() {
+    if (role !== "sender" || !pendingFile || !channelOpen) return;
+    if (lane === "hardened" && !peerConfirmed) return;
+    // The receiver says "ready" once it has confirmed the code too; sending earlier would lose data.
+    if (lane === "hardened" && !remoteReady) { setStatus("Verification confirmed. Waiting for the receiver to confirm the code as well.", "ok"); return; }
+    sendFile(pendingFile);
+  }
 
-	  function setMode(next) {
-	    if (transferStarted) return;
-	    mode = next;
-	    resetSession();
-	    els.laneClassic.classList.toggle("active", mode === "classic");
-	    els.laneHardened.classList.toggle("active", mode === "hardened");
-	    els.laneClassic.disabled = false;
-	    els.laneHardened.disabled = false;
-	    els.laneLock.textContent = "Switch any time before transfer starts.";
-	    els.replyHint.textContent = mode === "hardened"
-	      ? "Send this back to the sender, then compare the verification code before accepting the file."
-	      : "Send this back to the sender. Once they paste it and click Connect, the transfer begins automatically.";
-	    setStatus(mode === "hardened"
-	      ? "Hardened lane selected. Transfer waits for a matching verification code."
-	      : "Classic lane selected. Transfer starts once the connection opens.");
-	  }
-
-	  function maybeSend() {
-	    if (role !== "sender" || !pendingFile || !channelOpen) return;
-	    if (mode === "hardened" && !peerConfirmed) return;
-	    sendFile(pendingFile);
-	  }
+  function sendReady() {
+    if (role === "receiver" && lane === "hardened" && receiverReady && channelOpen) channel.send(JSON.stringify({ kind: "ready" }));
+  }
 
   // Wait for full ICE gathering so all network candidates are inside the one code.
-  function waitForIce(pc) {
+  function waitForIce(p) {
     return new Promise((resolve) => {
-      if (pc.iceGatheringState === "complete") return resolve();
-      const check = () => {
-        if (pc.iceGatheringState === "complete") {
-          pc.removeEventListener("icegatheringstatechange", check);
-          resolve();
-        }
-      };
-      pc.addEventListener("icegatheringstatechange", check);
+      if (p.iceGatheringState === "complete") return resolve();
+      const check = () => { if (p.iceGatheringState === "complete") { p.removeEventListener("icegatheringstatechange", check); resolve(); } };
+      p.addEventListener("icegatheringstatechange", check);
       setTimeout(resolve, 4000);
     });
   }
 
-  function newPeer() {
-    const p = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  function newPeer(n) {
+    const p = new RTCPeerConnection({ iceServers: n === "stun" ? STUN : [] });
     p.addEventListener("connectionstatechange", () => {
-      if (p.connectionState === "connected") setStatus("Connected directly to peer.", "ok");
-      if (p.connectionState === "failed")
-        setStatus("Connection failed. This network likely needs a relay, which this no-server version doesn't include.", "warn");
+      if (p.connectionState === "connected") setStatus("Connected directly to the other browser.", "ok");
+      if (p.connectionState === "failed") setStatus(n === "lan"
+        ? "The browsers could not reach each other. If the two devices are on different networks, start over and choose Across networks under More options."
+        : "The connection failed. This network probably needs a relay server, which this tool deliberately does not use.", "warn");
     });
     return p;
   }
 
   function setupChannel() {
     channel.binaryType = "arraybuffer";
-	    channel.bufferedAmountLowThreshold = BUFFER_LOW;
-	    channel.addEventListener("open", () => {
-	      channelOpen = true;
-	      setStatus(mode === "hardened" && !peerConfirmed
-	        ? "Connected. Compare and confirm the verification code before transfer."
-	        : "Connected directly to peer.", "ok");
-	      maybeSend();
-	    });
-	    if (role === "receiver" && (mode === "classic" || receiverReady)) setupReceiver();
-	  }
+    channel.bufferedAmountLowThreshold = BUFFER_LOW;
+    const onOpen = () => {
+      channelOpen = true;
+      setStatus(lane === "hardened" && !peerConfirmed
+        ? "Connected. Compare and confirm the verification code to start the transfer."
+        : "Connected directly to the other browser.", "ok");
+      maybeSend();
+      sendReady();
+    };
+    if (channel.readyState === "open") onOpen(); else channel.addEventListener("open", onOpen);
+    if (role === "sender") channel.addEventListener("message", (ev) => {
+      if (typeof ev.data === "string" && JSON.parse(ev.data).kind === "ready") { remoteReady = true; maybeSend(); }
+    });
+    if (role === "receiver") setupReceiver();
+  }
 
-	  async function sendFile(file) {
-	    if (transferStarted) return;
-	    lockLane();
-	    showTransfer();
-    els.fileName.textContent = file.name;
-    els.fileMeta.textContent = fmtBytes(file.size);
+  function showTransfer(name, size, verb) {
+    $("xferRole").textContent = verb + " · step 3 of 3";
+    $("fileName").textContent = name;
+    $("fileMeta").textContent = fmtBytes(size) + (role === "receiver" ? (writer ? ", written straight to disk" : ", held in memory until complete") : "");
+    show("scrXfer");
+  }
+
+  async function sendFile(file) {
+    if (transferStarted) return;
+    transferStarted = true;
+    showTransfer(file.name, file.size, "Sending");
+    setStatus("Sending.");
     channel.send(JSON.stringify({ kind: "meta", name: file.name, size: file.size, mime: file.type || "application/octet-stream" }));
     let offset = 0;
-    const waitDrain = () => new Promise((res) => {
-      if (channel.bufferedAmount < BUFFER_HIGH) return res();
-      const on = () => { channel.removeEventListener("bufferedamountlow", on); res(); };
+    const waitBelow = (limit) => new Promise((res) => {
+      if (channel.bufferedAmount <= limit) return res();
+      const on = () => { if (channel.bufferedAmount <= limit) { channel.removeEventListener("bufferedamountlow", on); res(); } };
       channel.addEventListener("bufferedamountlow", on);
     });
+    setProgress(0, file.size);
     while (offset < file.size) {
-      if (channel.bufferedAmount >= BUFFER_HIGH) await waitDrain();
+      if (channel.bufferedAmount >= BUFFER_HIGH) await waitBelow(BUFFER_LOW);
       const buf = await file.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
       channel.send(buf);
       offset += buf.byteLength;
       setProgress(offset, file.size);
     }
     channel.send(JSON.stringify({ kind: "done" }));
-    setStatus("Transfer complete.", "ok");
+    setStatus("All of the file has been handed to the connection. Keep this tab open until the receiver confirms it arrived.", "ok");
   }
 
   function setupReceiver() {
-    showTransfer();
-    let meta = null, received = 0, chunks = [], writer = null;
+    let meta = null, received = 0;
+    const chunks = [];
     channel.addEventListener("message", async (ev) => {
       if (typeof ev.data === "string") {
-	        const msg = JSON.parse(ev.data);
-	        if (msg.kind === "meta") {
-	          if (!transferStarted) lockLane();
-	          meta = msg;
-          els.fileName.textContent = meta.name;
-          els.fileMeta.textContent = fmtBytes(meta.size);
-          setStatus("Receiving…");
-          if (window.showSaveFilePicker) {
-            try { const h = await window.showSaveFilePicker({ suggestedName: meta.name }); writer = await h.createWritable(); }
-            catch { writer = null; }
-          }
+        const msg = JSON.parse(ev.data);
+        if (msg.kind === "meta") {
+          transferStarted = true;
+          meta = msg;
+          showTransfer(meta.name, meta.size, "Receiving");
+          setProgress(0, meta.size);
+          setStatus("Receiving.");
         } else if (msg.kind === "done") {
-          if (writer) { await writer.close(); setStatus("Saved to disk. Transfer complete.", "ok"); }
+          if (writer) { await writer.close(); writer = null; setStatus(`Saved ${meta.name} (${fmtBytes(received)}) to disk. The transfer is complete.`, "ok"); }
           else {
-            const blob = new Blob(chunks, { type: meta.mime });
-            const url = URL.createObjectURL(blob);
-            els.downloadLink.href = url; els.downloadLink.download = meta.name;
-            els.downloadLink.textContent = "Save " + meta.name;
-            els.downloadLink.classList.remove("hidden");
-            setStatus("Transfer complete.", "ok");
+            const url = URL.createObjectURL(new Blob(chunks, { type: meta.mime }));
+            chunks.length = 0;
+            const a = $("downloadLink");
+            a.href = url; a.download = meta.name; a.textContent = "Save " + meta.name; a.hidden = false;
+            setStatus(`Received ${fmtBytes(received)}. Use the Save button to keep the file.`, "ok");
+            a.focus();
           }
+          setProgress(received, meta.size);
         }
         return;
-	      }
-	      if (!transferStarted) lockLane();
-	      received += ev.data.byteLength;
-      if (writer) await writer.write(ev.data); else chunks.push(ev.data);
+      }
+      received += ev.data.byteLength;
+      if (writer) writer.write(ev.data); else chunks.push(ev.data); // writes are queued in order
       if (meta) setProgress(received, meta.size);
     });
   }
 
-	  els.laneClassic.addEventListener("click", () => setMode("classic"));
-	  els.laneHardened.addEventListener("click", () => setMode("hardened"));
-	  els.beSender.addEventListener("click", () => { role = "sender"; els.roleChooser.classList.add("hidden"); els.senderFlow.classList.remove("hidden"); });
-	  els.beReceiver.addEventListener("click", () => { role = "receiver"; els.roleChooser.classList.add("hidden"); els.receiverFlow.classList.remove("hidden"); });
-
+  // ---- Sender ----
   async function startSender(file) {
-    pendingFile = file;
-    enable(els.s2);
-    setStatus("Building your invite code…");
-    pc = newPeer();
+    resetSession();
+    role = "sender"; pendingFile = file;
+    lane = document.querySelector("input[name=lane]:checked").value;
+    net = document.querySelector("input[name=net]:checked").value;
+    $("sendName").textContent = file.name;
+    const items = [["ok", `${fmtBytes(file.size)} will be sent directly to the receiver's browser.`], ["ok", netText(net)], ["ok", laneText(lane)]];
+    if (file.size > MEM_LIMIT) items.push(["warn", `If the receiver uses Firefox or Safari, their browser holds the whole file in memory, and files over about 500 MB can crash the tab. Ask them to use Chrome or Edge.`]);
+    checks("sendChecks", items);
+    show("scrSend");
+    setStatus("Building your invite code.");
+    pc = newPeer(net);
     channel = pc.createDataChannel("file", { ordered: true });
     setupChannel();
-	    const offer = await pc.createOffer();
-	    await pc.setLocalDescription(offer);
-	    await waitForIce(pc);
-	    localDescription = pc.localDescription;
-	    els.offerOut.value = enc(localDescription);
-	    enable(els.s3);
-	    setStatus("Invite code ready. Send it to the receiver, then paste their reply below.");
-	  }
+    await pc.setLocalDescription(await pc.createOffer());
+    await waitForIce(pc);
+    localDescription = pc.localDescription;
+    $("offerOut").value = enc({ type: localDescription.type, sdp: localDescription.sdp, net, lane, name: file.name, size: file.size });
+    $("copyOffer").disabled = $("acceptAnswer").disabled = false;
+    setStatus("Your invite code is ready. Send it to the receiver, then paste their reply code below.");
+  }
 
-  els.fileInput.addEventListener("change", () => { if (els.fileInput.files.length) startSender(els.fileInput.files[0]); });
-  ["dragover","dragenter"].forEach((e) => els.dropZone.addEventListener(e, (ev) => { ev.preventDefault(); els.dropZone.classList.add("drag"); }));
-  ["dragleave","drop"].forEach((e) => els.dropZone.addEventListener(e, (ev) => { ev.preventDefault(); els.dropZone.classList.remove("drag"); }));
-  els.dropZone.addEventListener("drop", (ev) => { if (ev.dataTransfer.files.length) startSender(ev.dataTransfer.files[0]); });
+  $("pick").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", () => { if ($("fileInput").files.length) startSender($("fileInput").files[0]); });
+  const dz = $("dropZone");
+  ["dragover", "dragenter"].forEach((e) => dz.addEventListener(e, (ev) => { ev.preventDefault(); dz.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((e) => dz.addEventListener(e, (ev) => { ev.preventDefault(); dz.classList.remove("over"); }));
+  dz.addEventListener("drop", (ev) => { if (ev.dataTransfer.files.length) startSender(ev.dataTransfer.files[0]); });
 
-	  els.acceptAnswer.addEventListener("click", async () => {
-	    try {
-	      remoteDescription = dec(els.answerIn.value);
-	      await pc.setRemoteDescription(remoteDescription);
-	      if (mode === "hardened") {
-	        els.senderAuthCode.textContent = await digestCode(localDescription, remoteDescription);
-	        els.s4.classList.remove("hidden");
-	        enable(els.s4);
-	        setStatus("Reply accepted. Compare the verification code before sending.");
-	      } else {
-	        setStatus("Reply accepted. Establishing direct connection…");
-	      }
-	    }
-	    catch { setStatus("That reply code didn't parse. Check you copied the whole thing.", "warn"); }
-	  });
-
-  els.acceptOffer.addEventListener("click", async () => {
+  $("acceptAnswer").addEventListener("click", async () => {
     try {
-	      remoteDescription = dec(els.offerIn.value);
-	      pc = newPeer();
-	      pc.addEventListener("datachannel", (e) => { channel = e.channel; setupChannel(); });
-	      await pc.setRemoteDescription(remoteDescription);
-	      const answer = await pc.createAnswer();
-	      await pc.setLocalDescription(answer);
-	      await waitForIce(pc);
-	      localDescription = pc.localDescription;
-	      els.answerOut.value = enc(localDescription);
-	      enable(els.r2);
-	      if (mode === "hardened") {
-	        els.receiverAuthCode.textContent = await digestCode(remoteDescription, localDescription);
-	        els.r3.classList.remove("hidden");
-	        enable(els.r3);
-	        setStatus("Reply ready. Send it back, then compare the verification code.");
-	      } else {
-	        setStatus("Reply ready. Send it back to the sender.");
-	      }
-	    } catch { setStatus("That invite code didn't parse. Check you copied the whole thing.", "warn"); }
-	  });
+      remoteDescription = dec($("answerIn").value);
+      await pc.setRemoteDescription({ type: remoteDescription.type, sdp: remoteDescription.sdp });
+      $("acceptAnswer").disabled = true;
+      if (lane === "hardened") {
+        $("senderAuthCode").textContent = await digestCode(localDescription, remoteDescription);
+        $("senderVerify").hidden = false;
+        setStatus("Reply accepted. Compare the verification code with the receiver before sending.");
+      } else setStatus("Reply accepted. Connecting to the other browser.");
+    } catch { setStatus("That reply code could not be read. Check that you copied all of it.", "warn"); }
+  });
 
-	  els.confirmSenderAuth.addEventListener("click", () => {
-	    peerConfirmed = true;
-	    els.confirmSenderAuth.disabled = true;
-	    setStatus(channelOpen ? "Verification confirmed. Starting transfer." : "Verification confirmed. Waiting for the connection to open.", "ok");
-	    maybeSend();
-	  });
+  $("confirmSenderAuth").addEventListener("click", () => {
+    peerConfirmed = true; $("confirmSenderAuth").disabled = true;
+    setStatus(channelOpen ? "Verification confirmed. Starting the transfer." : "Verification confirmed. Waiting for the connection to open.", "ok");
+    maybeSend();
+  });
 
-	  els.confirmReceiverAuth.addEventListener("click", () => {
-	    peerConfirmed = true;
-	    receiverReady = true;
-	    els.confirmReceiverAuth.disabled = true;
-	    setStatus("Verification confirmed. Waiting for the sender to start.", "ok");
-	    if (channel && !transferStarted) setupReceiver();
-	  });
+  // ---- Receiver ----
+  $("readOffer").addEventListener("click", () => {
+    let inv;
+    try { inv = dec($("offerIn").value); if (inv.type !== "offer" || !inv.sdp) throw 0; }
+    catch { setStatus("That invite code could not be read. Check that you copied all of it.", "warn"); return; }
+    resetSession();
+    role = "receiver"; invite = inv;
+    net = inv.net === "stun" ? "stun" : "lan";
+    lane = inv.lane === "hardened" ? "hardened" : "classic";
+    const size = Number(inv.size) || 0;
+    $("recvName").textContent = inv.name || "Incoming file";
+    const items = [["ok", `The sender is offering ${fmtBytes(size)}.`], ["ok", netText(net) + " The sender chose this."], ["ok", laneText(lane)]];
+    if (canStream) items.push(["ok", "This browser can write the file straight to disk, so its size is not limited by memory."]);
+    else if (size > MEM_LIMIT) items.push(["bad", `This browser cannot write straight to disk, so it would hold all ${fmtBytes(size)} in memory, and files over about 500 MB often crash the tab. Open this page in Chrome or Edge to receive it, or ask the sender to split the file.`]);
+    else items.push(["warn", `This browser holds the file in memory until it is complete, which is fine at this size but becomes unreliable above about 500 MB.`]);
+    checks("recvChecks", items);
+    $("acceptOffer").textContent = canStream ? "Choose where to save, then create a reply" : "Create a reply code";
+    $("acceptHint").textContent = canStream
+      ? "Your browser asks where to save the file first, so it can be written to disk as it arrives."
+      : "After you send the reply code back, the file arrives on this page and you save it at the end.";
+    $("replyHint").textContent = lane === "hardened"
+      ? "Send this whole code back to the sender, then compare the verification code below before accepting the file."
+      : "Send this whole code back to the sender. The transfer starts once they paste it and connect.";
+    show("scrRecv");
+    setStatus("Check the details, then create your reply code.");
+  });
+
+  $("acceptOffer").addEventListener("click", async () => {
+    $("acceptOffer").disabled = true;
+    if (canStream) {
+      // Must run first, inside the click, because the picker needs a user gesture.
+      try { writer = await (await window.showSaveFilePicker({ suggestedName: invite.name || "received-file" })).createWritable(); }
+      catch { writer = null; setStatus("No save location was chosen, so the file will be held in memory and saved at the end.", "warn"); }
+    }
+    try {
+      remoteDescription = { type: invite.type, sdp: invite.sdp };
+      pc = newPeer(net);
+      pc.addEventListener("datachannel", (e) => { channel = e.channel; setupChannel(); });
+      await pc.setRemoteDescription(remoteDescription);
+      await pc.setLocalDescription(await pc.createAnswer());
+      await waitForIce(pc);
+      localDescription = pc.localDescription;
+      $("answerOut").value = enc({ type: localDescription.type, sdp: localDescription.sdp });
+      $("replyBlock").hidden = false;
+      if (lane === "hardened") {
+        $("receiverAuthCode").textContent = await digestCode(remoteDescription, localDescription);
+        $("receiverVerify").hidden = false;
+        setStatus("Your reply code is ready. Send it back, then compare the verification code.");
+      } else setStatus("Your reply code is ready. Send it back to the sender.");
+    } catch (e) {
+      $("acceptOffer").disabled = false;
+      setStatus("The connection could not be prepared: " + (e && e.message ? e.message : "the invite code may be damaged."), "warn");
+    }
+  });
+
+  $("confirmReceiverAuth").addEventListener("click", () => {
+    peerConfirmed = receiverReady = true; $("confirmReceiverAuth").disabled = true;
+    setStatus("Verification confirmed. Waiting for the sender to start.", "ok");
+    sendReady();
+  });
 
   async function copy(text, btn) {
-    try { await navigator.clipboard.writeText(text); const o = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = o, 1500); }
-    catch {}
+    try { await navigator.clipboard.writeText(text); const o = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = o; }, 1500); }
+    catch { setStatus("The browser blocked copying. Select the code and copy it by hand.", "warn"); }
   }
-  els.copyOffer.addEventListener("click", () => copy(els.offerOut.value, els.copyOffer));
-  els.copyAnswer.addEventListener("click", () => copy(els.answerOut.value, els.copyAnswer));
+  $("copyOffer").addEventListener("click", () => copy($("offerOut").value, $("copyOffer")));
+  $("copyAnswer").addEventListener("click", () => copy($("answerOut").value, $("copyAnswer")));
+  $("again").addEventListener("click", resetSession);
+  $("brand").addEventListener("click", resetSession);
 
-  async function checkNetworkFit() {
-    const btn = els.checkNetworkBtn;
-    if (btn.disabled) return;
+  // ---- Network test (across-networks mode only; contacts Google's STUN server) ----
+  $("checkNetworkBtn").addEventListener("click", async () => {
+    const btn = $("checkNetworkBtn");
     btn.disabled = true;
-    const originalText = btn.textContent;
-    btn.textContent = "Checking…";
-    setStatus("Checking whether this network can make direct connections…");
-
-    const testPc = newPeer();
-    testPc.createDataChannel("probe", { ordered: true });
-    const candidates = [];
-    testPc.addEventListener("icecandidate", (e) => {
-      if (e.candidate && e.candidate.candidate) candidates.push(e.candidate);
-    });
-
+    setStatus("Asking Google's STUN server for this device's public address.");
+    const testPc = newPeer("stun");
+    testPc.createDataChannel("probe");
+    const types = new Set();
+    testPc.addEventListener("icecandidate", (e) => { if (e.candidate && e.candidate.type) types.add(e.candidate.type); });
     try {
-      const offer = await testPc.createOffer();
-      await testPc.setLocalDescription(offer);
+      await testPc.setLocalDescription(await testPc.createOffer());
       await waitForIce(testPc);
-
-      const types = new Set(candidates.map((c) => (c.type || "").toLowerCase()));
-      if (types.has("srflx") || types.has("prflx")) {
-        setStatus("This network looks reachable. Direct transfer should work.", "ok");
-      } else if (types.has("host")) {
-        setStatus("This network only found local addresses. Direct transfer may fail unless both devices are on the same network.", "warn");
-      } else {
-        setStatus("No connection paths were found. Direct transfer probably will not work on this network.", "warn");
-      }
+      if (types.has("srflx") || types.has("prflx")) setStatus("This network found a public address, so a direct connection across networks should work unless the other side is very restricted.", "ok");
+      else if (types.has("host")) setStatus("This network only found local addresses. Use Same network only, or try another network.", "warn");
+      else setStatus("No connection paths were found, so a direct transfer probably will not work on this network.", "warn");
     } catch (err) {
-      setStatus("Network check failed: " + (err && err.message ? err.message : "browser blocked the test."), "warn");
-    } finally {
-      testPc.close();
-      btn.disabled = false;
-      btn.textContent = originalText;
-    }
-  }
-  els.checkNetworkBtn.addEventListener("click", checkNetworkFit);
-
-  // ---- How-it-works modal + live source viewer ----
-  function openHow() {
-    els.howOverlay.classList.remove("hidden");
-    loadSource();
-  }
-  function closeHow() { els.howOverlay.classList.add("hidden"); }
-  els.openHow.addEventListener("click", openHow);
-  const discBtn = document.getElementById("openHowFromDisclaimer");
-  if (discBtn) discBtn.addEventListener("click", () => {
-    openHow();
-    // Jump to the security section once the modal is open.
-    setTimeout(() => {
-      const sec = document.getElementById("securitySection");
-      if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 60);
+      setStatus("The network test failed: " + (err && err.message ? err.message : "the browser blocked it."), "warn");
+    } finally { testPc.close(); btn.disabled = false; }
   });
-  els.closeHow.addEventListener("click", closeHow);
-  els.howOverlay.addEventListener("click", (e) => { if (e.target === els.howOverlay) closeHow(); });
 
+  // ---- How it works dialog and live source viewer ----
+  const dlg = $("howDlg");
   let sourceLoaded = false;
-  async function loadSource() {
+  async function openHow(toSecurity) {
+    dlg.showModal();
+    if (toSecurity) $("securitySection").scrollIntoView({ block: "start" });
     if (sourceLoaded) return;
-    // Fetch this page's own file so the displayed code is exactly what's running.
-    try {
-      const res = await fetch(window.location.href);
-      const text = await res.text();
-      els.sourceView.textContent = text;
-      sourceLoaded = true;
-    } catch (e) {
-      // Happens when opened directly from disk (file://) where fetch is blocked.
-      els.sourceView.textContent =
-        "The live source couldn't be loaded automatically in this context " +
-        "(this usually happens when the file is opened directly from your " +
-        "computer rather than served over the web).\n\n" +
-        "To read the complete code, use your browser's \"View Source\" " +
-        "(Ctrl+U or Cmd+Option+U), or open this single HTML file in any text editor. " +
-        "Everything the program does is contained in that one file.";
-    }
+    try { $("sourceView").textContent = await (await fetch(location.href)).text(); sourceLoaded = true; }
+    catch { $("sourceView").textContent = "The source could not be loaded here, which usually means the page was opened straight from disk. Use your browser's View Source, or open this one HTML file in a text editor: everything the page does is in it."; }
   }
-  els.copySrc.addEventListener("click", () => copy(els.sourceView.textContent, els.copySrc));
+  $("openHow").addEventListener("click", () => openHow(false));
+  $("openSecurity").addEventListener("click", () => openHow(true));
+  $("closeHow").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  $("copySrc").addEventListener("click", () => copy($("sourceView").textContent, $("copySrc")));
 })();
 </script>
 </body>

@@ -1,0 +1,23 @@
+# L7: keep build artifacts and OS/editor cruft out of the repo.
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Archives / backups
+*.zip
+
+# Node (for the L8 dev tooling only — nothing is deployed)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Common editor / IDE dirs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

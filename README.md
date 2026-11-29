@@ -39,9 +39,9 @@ Add an entry to `content.json` and reload the page. Nothing else needs to change
 
 The browser tools run their machine-learning models on your own device. The files you load into them never leave your machine. Small models are included here. Larger ones download from Hugging Face the first time you use them, then come from the browser's cache:
 
-- **Jepa! Jepa!** loads I-JEPA ViT-H/14 (`onnx-community/ijepa_vith14_1k`, about 600 MB).
-- **Censorama**'s YOLO26 and RF-DETR models load from Hugging Face. YOLO11n and YOLO11s are bundled. The legacy YOLO11m option was removed to keep the repository small.
-- **Videologue**, **Translate**, **Transcribe**, **B-RAG** and **EmbedScape** fetch their models from Hugging Face or Google's MediaPipe CDN.
+- **Jepa! Jepa!** loads SigLIP 2 base (about 95 MB, plus about 320 MB for search by description).
+- **Censorama** bundles YOLO11n and YOLO11s; its YOLO26 and RF-DETR options load from Hugging Face, pinned by commit.
+- **AutoBolt**, **Translate**, **Transcribe**, **B-RAG**, **EmbedScape** and **Schuim Surfer** fetch their models from Hugging Face.
 
 ## A note on the tools
 

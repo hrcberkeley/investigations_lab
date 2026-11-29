@@ -1,170 +1,73 @@
 # Kiln
 
-**Browser-based satellite embedding similarity search & change detection, powered by the Clay foundation model.**
-
-Kiln lets you search the Earth's surface the way you'd search a text corpus. Draw an
-area anywhere in the world, load its precomputed AI embeddings, then find other
-locations that *look similar* to one you pick — or detect where the surface
-*changed* between two dates. Everything runs in your browser; the only network
-traffic is range requests to a public dataset.
-
-It was built for investigative journalism, environmental monitoring, and
-remote-sensing research — tasks where you need to find analogous facilities, map
-a land-cover transition, or scan a region for unusual change without writing any
-code.
-
----
+Kiln searches satellite imagery by resemblance rather than by keyword. You draw an area on a map, check how much data it will download, and load precomputed embeddings for it. You can then click one place to find others that look like it, compare two periods to see where the land changed, or label a few examples and let Kiln score every chip against that concept. All analysis runs in the browser.
 
 ## How it works
 
-Kiln sits on top of a public dataset of precomputed embeddings produced by
-**Clay**, an open-source Earth-observation foundation model (Clay v1.5, a
-632-million-parameter Vision Transformer trained by LGND AI on hundreds of
-millions of Sentinel-2 multispectral tiles). Each 1280-meter cell of the globe
-that has clear imagery is encoded into a compact **256-dimensional embedding** —
-a numeric fingerprint of what that place looks like at a given moment. Because
-similar-looking places produce similar embeddings, you can find global matches
-to any reference location by comparing vectors. No training, no labels, no GPU
-required.
+Kiln uses embeddings from Clay v1.5, an open Earth-observation model from LGND AI. Clay turns each 1.28 km square of Sentinel-2 imagery (a "chip") into 256 numbers that describe what the ground looks like. Places that look alike have similar numbers, so comparing vectors is enough to rank places, measure change or fit a small classifier. No model runs in the browser.
 
-The embeddings are published as Parquet files on **Source Cooperative**
-(`data.source.coop/clay/lgnd-embeddings/`), organized on the MajorTOM 1280-meter
-grid as monthly snapshots. Kiln never downloads a whole file: each Parquet file
-is split into row groups of roughly 126&nbsp;MB compressed, and Kiln fetches
-**only the row groups whose bounding box overlaps your drawn area**. You see a
-cost estimate before anything is downloaded.
+The embeddings are public Parquet files on Source Cooperative (`data.source.coop/clay/lgnd-embeddings/`), laid out on the MajorTOM grid as monthly composites. Kiln never downloads a whole file. It reads the file footers, works out which row groups (about 126 MB each) overlap the drawn area, shows the size, and fetches only those row groups with HTTP range requests after you press Load.
 
-All computation — decoding, similarity, change, probe training — happens locally
-in Web Workers. No data leaves your machine.
+## The three tasks
 
----
+- **Similar places.** Click a loaded chip to make it the reference, and every other loaded chip is ranked by cosine similarity to it. The list and the map show the closest matches. Under "More options" you can follow the reference chip across every available period.
+- **Change.** Pick a before and an after period for the same area. Kiln loads both and shades each chip by the cosine distance between them. After a run you can click a changed chip and find others that changed in the same way. Kiln defaults to the same month in an earlier year, because comparing different months mostly shows the seasons.
+- **Concept.** Label chips that show something (for example a solar farm) and chips that do not, then train. Kiln fits a logistic regression in a Web Worker and scores every loaded chip. Under "More options" you can hide the areas you labelled in, which gives a fairer test.
 
-## Features
+Results export as GeoJSON or CSV, and a session (area, periods, reference, settings) saves to JSON. A session file does not contain the downloaded data, so opening it downloads the data again.
 
-### Three analysis modes
+## What Kiln contacts
 
-- **Similarity** — Click any chip on the map as your reference site. Kiln
-  instantly ranks every loaded chip by cosine similarity to it. Use this to find
-  industrial facilities that match a known type, identify terrain analogues, or
-  locate patterns of interest across a region.
-- **Change detection** — Load the same area for two time periods and compute how
-  much each cell shifted between snapshots. Cells are colored by magnitude of
-  change in embedding space — a reliable proxy for construction, deforestation,
-  flooding, or other land-cover transitions.
-  - **Change-analog search:** after a change run, click any changed cell and find
-    everywhere that underwent the *same kind* of transition — useful for mapping
-    a process (e.g. vegetation → bare earth) across a wide region.
-- **Concept probe** — Teach the tool a concept by example. Paint a handful of
-  chips that *are* the thing you're after (e.g. a tailings pond) and a handful
-  that are *not*, then train. Kiln fits a small logistic-regression classifier on
-  the embeddings in your browser in milliseconds and scores every loaded chip by
-  how well it matches the concept you defined. Tick *Show only held-out regions*
-  to train on one region and evaluate on another for an honest test.
+Your work is never uploaded. Four public services are contacted, and each can see something about what you look at:
 
-### Workflow
+| Service | Why | What it can see |
+|---|---|---|
+| Source Cooperative (`data.source.coop`) | Embedding files: bucket listings and byte-range reads | The area and period you load |
+| Element 84 Earth Search (`earth-search.aws.element84.com`) | Scene details and a preview image when you inspect a chip | Which scene you inspect, and so roughly where |
+| OpenStreetMap Nominatim (`nominatim.openstreetmap.org`) | Place-name search | Any place name you type |
+| Esri (`server.arcgisonline.com`, `services.arcgisonline.com`) | Satellite basemap and labels | The part of the map you view |
 
-1. **Navigate** — jump to a location by name (geocoded via OpenStreetMap
-   Nominatim) or by coordinates.
-2. **Draw an area** — drag a rectangle on the map.
-3. **Load data** — pick a time period, review the download cost estimate, and
-   confirm. Embeddings stream in with a live progress bar.
-4. **Analyze** — switch between Similarity / Change / Concept modes.
-5. **Export** — save results as GeoJSON or CSV, or save the full session to JSON
-   and reload it later.
+The first screen of the app says this in one paragraph, and the About page lists it in full. Esri World Imagery has its own terms of use, which should be checked before any public deployment.
 
-### Other niceties
+## Reading the scores
 
-- Temporal analysis timeline chart per reference chip.
-- Adjustable similarity / change / match thresholds with live map filtering.
-- Ranked results list with one-click reference promotion.
-- Per-region load management (release a region to free memory).
-- Reference picker that lets you choose among the snapshots available at a
-  clicked location.
-- Coordinate readout, similarity legend, and an in-app About modal with a score
-  interpretation table.
+Treat similarity as a ranking within one set of results rather than as an absolute measure.
 
----
+| Score | What it usually means |
+|---|---|
+| 0.92 to 1.00 | Nearly the same kind of surface, and a strong match worth checking first |
+| 0.80 to 0.91 | The same broad land cover, with visible differences |
+| 0.65 to 0.79 | Related but distinct |
+| Below 0.65 | Probably unrelated, or a coincidental match |
 
-## Interpreting scores
+For change, the score is cosine distance, so a higher score means more change.
 
-Similarity scores are **cosine similarity** between two 256-dimensional unit
-vectors. Treat them as *relative rankings* within a result set, not absolute
-thresholds.
+## Limits
 
-| Score range | What it means |
-|-------------|---------------|
-| 0.92 – 1.00 | Very high similarity — near-identical land surface character. Strong match. |
-| 0.80 – 0.91 | High similarity — same broad land-cover class with noticeable variation. |
-| 0.65 – 0.79 | Moderate — related but distinct character. Worth reviewing. |
-| &lt; 0.65 | Likely dissimilar — treat as a weak or coincidental match. |
+- A chip is 1.28 km across. A single building, a small camp or a narrow burn scar is usually too small to stand out.
+- Coverage is patchy. The Americas and the Pacific are well covered, other regions may have no data yet, and the available months vary by place (back to 2017 in well-covered areas). Areas without data say so before anything is downloaded.
+- Change between different months mostly shows the seasons, and clouds or haze can look like change.
+- Loads are large: one row group is about 126 MB, and checking a chip across every period can run to many gigabytes. The size is always shown first.
 
-For change detection, scores represent cosine distance (how much the embedding
-shifted), so **higher means more change**. The default sliders filter out chips
-below threshold on the map; the chips remain in memory and reappear if you lower
-the threshold.
+Check every result against imagery before relying on it.
 
----
+## Source and build
 
-## Coverage
-
-The dataset is populated incrementally. The Americas and Pacific are
-well-covered; other regions may show "no data available" as more tiles are
-added. **A missing tile is normal, not a tool error** — you can navigate
-anywhere in the world, and areas without data report a clear message instead of
-failing. Snapshots currently center on June 2024, June 2025, and June 2026.
-
----
-
-## Technical details
-
-### Architecture
-
-Kiln is a static site — a single `index.html` plus prebuilt JS/CSS bundles in
-`assets/`. There is no backend and no build step to run it.
-
-- **Map rendering:** MapLibre GL JS (v5.24.0) over Esri World Imagery, with
-  ArcGIS boundary/place reference overlays.
-- **Parquet decoding:** a custom `decode-worker` reads Parquet directly over
-  HTTP, performing byte-range fetches at the row-group level and decoding with
-  Snappy, Gzip, Brotli, Zstd, LZ4, and LZ4_RAW codecs.
-- **Similarity:** a dedicated `similarity-worker` computes cosine similarity of
-  the reference vector against every loaded chip.
-- **Concept probe:** a `probe-worker` fits logistic regression (300 iterations,
-  learning rate 0.5, L2 0.1) on labeled embeddings and scores the region.
-- **Manifest:** `manifest.json` maps the grid (per MajorTOM cell, per month) to
-  Parquet file hashes and byte lengths so Kiln can plan minimal range fetches.
-
-### Privacy
-
-All computation runs in your browser. The only outbound traffic is HTTP range
-requests to public cloud storage (Source Cooperative for embeddings, Esri/ArcGIS
-for basemap tiles, OpenStreetMap Nominatim for geocoding, and the Element 84
-STAC catalog for scene metadata). No embeddings or query data leave your machine.
-
-### Running it
-
-Serve the directory over HTTP (the app fetches Parquet via range requests, so
-`file://` won't work):
+This folder is build output. The source is a Vite and TypeScript project (package name `tessera`) that lives outside this repo at `~/Documents/GISOddity`, using MapLibre GL and hyparquet. Its `vite.config.ts` sets `base: '/kiln/'` for another deployment, so do not change it. Build for the toolkit with a relative base instead:
 
 ```bash
-cd Kiln
-python -m http.server 8080
-# open http://localhost:8080
+cd ~/Documents/GISOddity
+npx tsc -b
+npx vite build --base=./ --outDir /some/scratch/dir
+# then replace everything in Kiln/ except this README with the scratch dir contents
 ```
 
-A modern browser (Chrome, Firefox, or Edge) with Web Workers and
-`SharedArrayBuffer`/COOP-COEP is recommended for the heavier Parquet decode
-paths.
+The relative base means the page, the three Web Workers (decode, similarity, probe), `manifest.json` and the self-hosted fonts all resolve from whatever folder Kiln is served from. The styles copy the tokens and components of `shared/toolkit.css` into `src/kiln.css`, because a Vite build cannot link the shared file directly; keep the two in step. The fonts are copies of `shared/fonts/` in the source project's `public/fonts/`.
 
----
+To run it, serve the toolkit root over HTTP (range requests do not work from `file://`) and open `/Kiln/index.html`. No special headers are needed.
 
-## Acknowledgments
+## Acknowledgements
 
-- **Clay** foundation model and embeddings — [Clay Foundation](https://clay-foundation.github.io/model/) / LGND AI.
-- Embeddings hosted on **Source Cooperative**, organized on the **MajorTOM** grid.
-- **MapLibre GL JS**, **Esri/ArcGIS** imagery, **OpenStreetMap/Nominatim**, and
-  the **Element 84** Earth Search STAC catalog.
+Clay foundation model and embeddings by the Clay Foundation and LGND AI; data hosted by Source Cooperative on the MajorTOM grid; MapLibre GL JS; hyparquet; Esri World Imagery; OpenStreetMap Nominatim; Element 84 Earth Search.
 
----
-
-Made by **Guillen Torres** — comments welcome at info@osinv.org.
+Made by Guillen Torres. Comments are welcome at info@osinv.org.

@@ -12,6 +12,7 @@ import { getPostKey } from './utils.js';
 import { renderLegend } from './ui-controller.js';
 import { createWorkerManager } from './worker-utils.js';
 import { toast } from './notifications.js';
+import { FLAG_RULE_TEXT } from './cib-algorithms.js';
 
 // Prevent concurrent CIB detection calls from overwriting each other's handlers
 let pendingCibPromise = null;
@@ -224,7 +225,7 @@ export async function detectCIB() {
       console.log('CIB detection already in progress, returning existing promise');
       return pendingCibPromise;
     }
-    console.warn(`⚠️ Previous CIB detection appears stuck (age: ${age}ms). Starting fresh.`);
+    console.warn(`Previous CIB detection appears stuck (age: ${age}ms). Starting fresh.`);
     pendingCibPromise = null;
     pendingSince = 0;
   }
@@ -292,7 +293,7 @@ export async function detectCIB() {
     cancelHandler = () => {
       if (settled) return;
       settled = true;
-      console.warn('🛑 CIB detection cancelled by user');
+      console.warn('CIB detection cancelled by user');
       cibManager.terminate();
       worker.removeEventListener('message', messageHandler);
       if (loading) loading.classList.remove('active');
@@ -331,7 +332,7 @@ export async function detectCIB() {
         }
 
         if (result.embeddings && result.embeddings.length > 0) {
-          console.log(`📥 Received ${result.embeddings.length} embeddings from worker`);
+          console.log(`Received ${result.embeddings.length} embeddings from worker`);
           const cacheKey = embeddingsCache.getKey(filteredData, params);
           embeddingsCache.set(cacheKey, new Map(result.embeddings));
         }
@@ -340,24 +341,7 @@ export async function detectCIB() {
 
         displayCIBResults(cibDetection);
 
-        const normalizeForCib = (id) => String(id ?? '').replace(/^u_/, '').replace(/^user_/, '');
-        const suspiciousByNormalized = new Map();
-        cibDetection.suspiciousUsers.forEach((uid) => {
-          suspiciousByNormalized.set(normalizeForCib(uid), uid);
-        });
-
-        nodes.forEach(node => {
-          const matchedUserId = suspiciousByNormalized.get(normalizeForCib(node.id));
-          if (matchedUserId) {
-            node.suspicious = true;
-            node.cibScore = cibDetection.userScores.get(matchedUserId) || 0;
-            node.cibReasons = cibDetection.userReasons.get(matchedUserId) || [];
-          } else {
-            node.suspicious = false;
-            node.cibScore = 0;
-            node.cibReasons = [];
-          }
-        });
+        applyCibFlags();
 
         if (vizManager) {
           vizManager.setMode('risk');
@@ -397,7 +381,7 @@ export async function detectCIB() {
     timeoutId = setTimeout(() => {
       if (settled) return;
       settled = true;
-      console.error('⏱️ CIB detection timed out after 15 minutes — worker may have been killed');
+      console.error('CIB detection timed out after 15 minutes — worker may have been killed');
       cibManager.markUnhealthy();
       worker.removeEventListener('message', messageHandler);
       if (loading) loading.classList.remove('active');
@@ -439,73 +423,83 @@ export async function detectCIB() {
   }
 }
 
+/** Mark the current graph's nodes with the latest coordination results. */
+export function applyCibFlags() {
+  if (!cibDetection || !nodes) return;
+  const normalizeForCib = (id) => String(id ?? '').replace(/^u_/, '').replace(/^user_/, '');
+  const suspiciousByNormalized = new Map();
+  cibDetection.suspiciousUsers.forEach((uid) => suspiciousByNormalized.set(normalizeForCib(uid), uid));
+  // Reasons exist for every account with any signal, flagged or not.
+  const reasonKeyByNormalized = new Map();
+  cibDetection.userReasons.forEach((_, uid) => reasonKeyByNormalized.set(normalizeForCib(uid), uid));
+  nodes.forEach(node => {
+    const matchedUserId = suspiciousByNormalized.get(normalizeForCib(node.id));
+    const reasonKey = reasonKeyByNormalized.get(normalizeForCib(node.id));
+    node.suspicious = !!matchedUserId;
+    node.cibScore = matchedUserId ? (cibDetection.userScores.get(matchedUserId) || 0) : 0;
+    node.cibReasons = reasonKey ? (cibDetection.userReasons.get(reasonKey) || []) : [];
+  });
+}
+
 export function displayCIBResults(results) {
   const params = getCibParams();
   const cibResults = document.getElementById('cib-results');
   const cibPanel = document.getElementById('cib-panel');
   if (!cibResults || !cibPanel) return;
+  const ind = results.indicators || {};
+  const n = (v) => Number(v || 0).toLocaleString('en-US');
+  const pl = (v, one, many) => `${n(v)} ${Number(v) === 1 ? one : many}`;
+  const row = (name, value, hint, off = false) =>
+    `<li class="sig${off ? ' off' : ''}"><span class="sig-n">${name}${hint ? `<span class="hint">${hint}</span>` : ''}</span><span class="sig-v">${value}</span></li>`;
 
-  let html = '<ul class="metrics-list">';
-  html += `<li><span class="metric-name">Suspicious Accounts</span><span class="metric-value cib-score">${results.suspiciousUsers.size}</span></li>`;
-  html += `<li><span class="metric-name">Synchronized Posting</span><span class="metric-value">${results.indicators.synchronized} pairs</span></li>`;
-  html += `<li><span class="metric-name">Rare Hashtag Combos</span><span class="metric-value">${results.indicators.identicalHashtags} users</span></li>`;
-  html += `<li><span class="metric-name">Similar Usernames</span><span class="metric-value">${results.indicators.similarUsernames} users</span></li>`;
-  html += `<li><span class="metric-name">High Volume Posting</span><span class="metric-value">${results.indicators.highVolume} users</span></li>`;
+  // 1. Behavioural co-action: the strongest evidence, listed first.
+  let html = '<div class="sig-grp"><h4 class="eyebrow">Acting together</h4><ul class="sig-list">';
+  html += row('Synchronized posting', pl(ind.synchronized, 'pair', 'pairs'), 'Accounts that repeatedly post within the time window of each other.');
+  html += ind.urlCoverage === 0
+    ? row('Shared rare links', 'no links in this data', '', true)
+    : row('Shared rare links', pl(ind.urlCoshare, 'link', 'links'), 'Links few accounts posted, posted by the same group.');
+  html += ind.repostCoverage === 0
+    ? row('Reposting the same accounts', 'no reposts in this data', '', true)
+    : row('Reposting the same accounts', pl(ind.repost, 'account', 'accounts'), 'Rarely reposted accounts amplified by the same group.');
+  if (ind.coActionAccounts !== undefined) {
+    html += row('Accounts acting together', `${n(ind.coActionAccounts)} in ${pl(ind.coActionGroups, 'group', 'groups')}`, 'Accounts linked by any of the signals above.');
+  }
+  html += '</ul></div>';
 
-  if (results.indicators.semanticDuplicates > 0) {
-    html += `<li><span class="metric-name">🤖 Semantic Duplicates</span><span class="metric-value">${results.indicators.semanticDuplicates} pairs</span></li>`;
-  } else if (!params.semanticEnabled) {
-    html += `<li><span class="metric-name">🤖 Semantic Duplicates</span><span class="metric-value" style="color: #9ca3af;">disabled</span></li>`;
-  }
+  // 2 and 3 are weaker, so they sit behind a disclosure.
+  html += '<details class="sig-more"><summary>Weaker signals: account behaviour and similar text</summary>';
+  // 2. Account behaviour patterns.
+  html += '<div class="sig-grp"><h4 class="eyebrow">Account behaviour</h4><ul class="sig-list">';
+  html += row('Posting bursts', pl(ind.temporalBursts, 'account', 'accounts'));
+  html += row('Unusually many posts', pl(ind.highVolume, 'account', 'accounts'));
+  html += row('Accounts created together', pl(ind.accountCreationClusters, 'cluster', 'clusters'));
+  html += row('Rare hashtag combinations', pl(ind.identicalHashtags, 'account', 'accounts'), 'Context only: shown in account details, never counted towards flagging.');
+  html += row('Similar usernames', pl(ind.similarUsernames, 'account', 'accounts'));
+  html += '</ul></div>';
 
-  if (results.indicators.temporalBursts) {
-    html += `<li><span class="metric-name">Posting Bursts</span><span class="metric-value">${results.indicators.temporalBursts} users</span></li>`;
-  }
-  if (results.indicators.templateCaptions) {
-    html += `<li><span class="metric-name">Template Captions</span><span class="metric-value">${results.indicators.templateCaptions} pairs</span></li>`;
-  }
-  if (results.indicators.accountCreationClusters) {
-    html += `<li><span class="metric-name">Account Creation Clusters</span><span class="metric-value">${results.indicators.accountCreationClusters} clusters</span></li>`;
-  }
-  // Session 5: URL co-sharing — show coverage honestly when absent
-  if (results.indicators.urlCoverage > 0) {
-    html += `<li><span class="metric-name">🔗 URL Co-sharing</span><span class="metric-value">${results.indicators.urlCoshare || 0} rare links</span></li>`;
-  } else if (results.indicators.urlCoverage === 0) {
-    html += `<li><span class="metric-name">🔗 URL Co-sharing</span><span class="metric-value" style="color:#9ca3af;">no URLs in data</span></li>`;
-  }
-  // Session 5: Co-repost / amplification
-  if (results.indicators.repostCoverage > 0) {
-    html += `<li><span class="metric-name">🔁 Co-repost</span><span class="metric-value">${results.indicators.repost || 0} shared targets</span></li>`;
-  } else if (results.indicators.repostCoverage === 0) {
-    html += `<li><span class="metric-name">🔁 Co-repost</span><span class="metric-value" style="color:#9ca3af;">not in this data</span></li>`;
-  }
+  // 3. Text similarity: secondary, because paraphrasing defeats it.
+  html += '<div class="sig-grp"><h4 class="eyebrow">Similar text (secondary)</h4><ul class="sig-list">';
+  html += params.semanticEnabled
+    ? row('Near-identical meaning', pl(ind.semanticDuplicates, 'pair', 'pairs'), 'Compared with a multilingual model in this browser.')
+    : row('Near-identical meaning', 'turned off', '', true);
+  html += row('Same template', pl(ind.templateCaptions, 'pair', 'pairs'));
+  html += '</ul><p class="hint">Text matching is a weak signal: anyone can have a language model reword each post, so a group can act together without writing alike.</p></div></details>';
 
-  if (coordinationGraph) {
-    const connectedComps = coordinationGraph.components?.filter(c => c.length > 1).length ?? 0;
-    html += `<li><span class="metric-name">🔗 Coord. clusters</span><span class="metric-value" style="font-weight:700;">${connectedComps}</span></li>`;
-  }
-
-  html += '</ul>';
-
-  if (coordinationGraph) {
-    html += `<div style="margin-top:0.75rem; text-align:center;">
-      <button id="view-coord-network-btn" style="background:#dc2626; color:white; border:none; padding:.4rem .9rem; border-radius:6px; cursor:pointer; font-size:0.8rem; font-weight:600;">🔗 View Coordination Network</button>
-    </div>`;
-  }
+  html += `<p class="hint">${FLAG_RULE_TEXT}</p>`;
+  html += `<div class="sig-foot"><span><b>${n(results.suspiciousUsers.size)}</b> accounts flagged in total${ind.singleWeakSignal ? `; ${n(ind.singleWeakSignal)} more have signals that do not meet the rule and are not flagged` : ''}.</span>`;
+  if (coordinationGraph) html += '<button type="button" class="btn sm" id="view-coord-network-btn">Show the accounts that act together</button>';
+  html += '</div>';
+  if (coordinationGraph?.truncated) html += '<p class="hint">The network of flagged accounts keeps every acting-together link but only the first 300,000 weaker links, so it stays drawable.</p>';
 
   cibResults.innerHTML = html;
   cibPanel.style.display = 'block';
+  window.dispatchEvent(new Event('surfer:cib-results'));
 
-  setTimeout(() => {
-    const btn = document.getElementById('view-coord-network-btn');
-    if (btn) {
-      btn.addEventListener('click', () => {
-        const sel = document.getElementById('network-type');
-        if (sel) {
-          sel.value = 'coordinationNetwork';
-          sel.dispatchEvent(new Event('change'));
-        }
-      });
+  document.getElementById('view-coord-network-btn')?.addEventListener('click', () => {
+    const sel = document.getElementById('network-type');
+    if (sel) {
+      sel.value = 'coordinationNetwork';
+      sel.dispatchEvent(new Event('change'));
     }
-  }, 0);
+  });
 }

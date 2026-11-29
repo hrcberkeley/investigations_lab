@@ -8,10 +8,10 @@
  */
 import { buildTimelineBins } from './timeline-model.js';
 
-const BAR_COLOR = '#cbd5e1';
-const FLAGGED_COLOR = '#dc2626';
-const BRUSH_FILL = 'rgba(124, 58, 237, 0.15)';
-const BRUSH_STROKE = '#7c3aed';
+const BAR_COLOR = '#9fb0c4';
+const FLAGGED_COLOR = '#c8102e';
+const BRUSH_FILL = 'rgba(0, 50, 98, 0.12)';
+const BRUSH_STROKE = '#003262';
 const DRAG_THRESHOLD = 4; // px — below this a drag counts as a click (clear)
 
 export class TimelineView {

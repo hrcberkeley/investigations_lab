@@ -1,139 +1,123 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="./vite.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Censorama</title>
-  <script type="module" crossorigin src="./app.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Zj-cOHl8.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Censorama | Investigations Lab</title>
+  <meta name="description" content="Watch distressing video with the people in it masked. The video never leaves the device.">
+  <link rel="stylesheet" href="../shared/toolkit.css">
+  <link rel="stylesheet" href="./styles.css">
 </head>
-
 <body>
-  <div id="app">
-    <header>
-      <h1>Censorama <button id="aboutBtn" class="info-btn"
-          style="font-size: 1rem; width: 24px; height: 24px;">?</button></h1>
-    </header>
+<div class="app">
+  <header class="bar">
+    <button class="brand" id="brand" type="button" title="Start again with another video">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="3.5" width="17" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="8" r="2.2" fill="currentColor"/><path d="M5.5 16.5c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5z" fill="currentColor"/></svg>
+      <b>Investigations Lab</b><span>Censorama</span>
+    </button>
+    <div class="hdr-ds"><span class="ds-name" id="dsName"></span></div>
+    <nav class="seg" id="nav" aria-label="Screens" hidden>
+      <button type="button" data-go="in">Bring in</button>
+      <button type="button" data-go="check">Check</button>
+      <button type="button" data-go="work">Watch</button>
+    </nav>
+    <div class="sp"></div>
+    <p class="hint" id="status" role="status" aria-live="polite"></p>
+  </header>
 
-    <main>
-      <aside class="sidebar">
-        <div class="control-group">
-          <label for="videoUpload" class="upload-btn">Upload Video</label>
-          <input type="file" id="videoUpload" accept="video/*" hidden />
-          <span id="fileName">No file chosen</span>
+  <!-- 1. Bring in -->
+  <section class="screen wrap" id="scr-in">
+    <div class="imp">
+      <div>
+        <p class="eyebrow">Investigations Lab · Censorama</p>
+        <h1>Watch distressing video with the people masked</h1>
+        <p class="lede">Open a video and a detection model running in this browser covers every person it finds with a solid shape, so you can follow what happens with less exposure to injuries and bodies. The video is read on this device and never uploaded. The default model (12 MB) comes from this site; the alternative models under "More options" download from Hugging Face, and nothing else is contacted.</p>
+        <div class="drop" id="drop">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="4" y="7" width="26" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 13v8l7-4z" fill="currentColor"/></svg>
+          <strong>Drop a video here</strong>
+          <span class="muted">or</span>
+          <button class="btn pri" type="button" id="pick">Choose a video</button>
+          <input type="file" id="file" accept="video/*" hidden>
         </div>
-
-        <div class="control-group">
-          <label for="modelSelect">Model Selection</label>
-          <select id="modelSelect" style="width: 100%; padding: 8px; margin-top: 5px; border-radius: 4px;">
-            <option value="yolo26n" selected>YOLO26n (Fastest)</option>
-            <option value="yolo26s">YOLO26s (Small)</option>
-            <option value="yolo11n">YOLO11n (Legacy Fast)</option>
-            <option value="yolo11s">YOLO11s (Legacy Accurate)</option>
-            <option value="rfdetrNano">RF-DETR Seg Nano (Smallest)</option>
-            <option value="rfdetrSmall">RF-DETR Seg Small</option>
-          </select>
-        </div>
-
-        <div class="control-group">
-          <label for="sensitivity">
-            Confidence Threshold: <span id="sensitivityValue">0.5</span>
-            <button class="info-btn" data-info="sensitivity" aria-label="Info about Confidence Threshold">i</button>
-          </label>
-          <input type="range" id="sensitivity" min="0.1" max="1.0" step="0.05" value="0.5" />
-        </div>
-
-        <div class="control-group">
-          <label for="iouThreshold">
-            IOU Threshold: <span id="iouValue">0.45</span>
-            <button class="info-btn" data-info="iou" aria-label="Info about IOU Threshold">i</button>
-          </label>
-          <input type="range" id="iouThreshold" min="0.1" max="1.0" step="0.05" value="0.45" />
-        </div>
-
-        <div class="control-group">
-          <label for="maskThreshold">
-            Mask Threshold: <span id="maskValue">0.5</span>
-            <button class="info-btn" data-info="mask" aria-label="Info about Mask Threshold">i</button>
-          </label>
-          <input type="range" id="maskThreshold" min="0.1" max="1.0" step="0.05" value="0.5" />
-        </div>
-
-        <div class="control-group">
-          <label for="frameSkip">
-            Frame Skip: <span id="frameSkipValue">0</span>
-            <button class="info-btn" data-info="frameSkip" aria-label="Info about Frame Skipping">i</button>
-          </label>
-          <input type="range" id="frameSkip" min="0" max="10" step="1" value="0" />
-        </div>
-
-        <div class="control-group checkbox-group">
-          <label for="bnwToggle">
-            Black & White Mode
-            <input type="checkbox" id="bnwToggle" />
-          </label>
-        </div>
-
-        <div class="control-group checkbox-group">
-          <label for="muteToggle">
-            Mute Audio
-            <input type="checkbox" id="muteToggle" />
-          </label>
-        </div>
-
-        <button id="processBtn" disabled>Start Processing</button>
-        <p id="status">Upload a video to begin.</p>
+        <p class="imp-msg err" id="impMsg" hidden></p>
+      </div>
+      <aside class="imp-side">
+        <p class="eyebrow">Before you start</p>
+        <p class="note">This reduces what you see; it does not guarantee you see nothing. The model can miss people lying on the ground, in unusual poses, partly hidden, very small in the frame or in poor light, and it does not mask blood, injuries or remains on their own. If a missed person would harm you, turn on "Blur the whole picture" while you watch.</p>
+        <p class="note">Censorama is a viewing aid, not a way to anonymise footage, and it cannot save a masked copy.</p>
+        <p class="hint">For habits that protect you when you review this kind of material, read <a href="https://www.bellingcat.com/resources/2022/11/23/how-to-maintain-mental-hygiene-as-an-open-source-researcher/" target="_blank" rel="noopener">Bellingcat's guide to mental hygiene for open-source researchers</a>.</p>
       </aside>
+    </div>
+  </section>
 
-      <section class="video-display">
-        <div class="video-wrapper" style="opacity: 0; position: absolute; z-index: -1; pointer-events: none;">
-          <video id="sourceVideo" controls playsinline loop></video>
+  <!-- 2. Check -->
+  <section class="screen wrap" id="scr-check" hidden>
+    <div class="rev">
+      <div>
+        <p class="eyebrow">Check the video and the model</p>
+        <h2 id="ckTitle"></h2>
+        <ul class="checks" id="checks"></ul>
+        <p class="note">Each picture is shown only after the model has masked that same picture. Until then, and after every jump to another point in the video, the screen stays dark. When the model is slower than the video, you see fewer pictures per second rather than unmasked ones.</p>
+      </div>
+      <div class="rev-side">
+        <details class="fsec" id="moreOpts">
+          <summary class="fsec-h">More options: detection model</summary>
+          <div class="models" id="models"></div>
+        </details>
+        <button class="btn pri lg" type="button" id="watchBtn" disabled>Start watching</button>
+        <p class="hint" id="watchHint">The model is loading.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Watch -->
+  <section class="screen" id="scr-work" hidden>
+    <div class="exp">
+      <aside class="side">
+        <div class="fsec">
+          <h3 class="fsec-h">Viewing</h3>
+          <label class="chk"><input type="checkbox" id="blurAll"> Blur the whole picture</label>
+          <p class="hint">Use this when the model misses people: everything is blurred, and the people it finds are still covered.</p>
+          <label class="chk"><input type="checkbox" id="gray"> Show in greyscale</label>
+          <label class="chk"><input type="checkbox" id="mute"> Mute the sound</label>
         </div>
-        <div class="canvas-wrapper">
-          <canvas id="outputCanvas"></canvas>
+        <details class="fsec">
+          <summary class="fsec-h">More options: detection</summary>
+          <label class="fld"><span>Confidence <span class="val" id="confV">0.35</span></span>
+            <input type="range" id="conf" min="0.1" max="0.9" step="0.05" value="0.35"></label>
+          <p class="hint">Lower values cover more people and more things that are not people.</p>
+          <label class="fld"><span>Mask threshold <span class="val" id="maskV">0.40</span></span>
+            <input type="range" id="maskT" min="0.1" max="0.9" step="0.05" value="0.4"></label>
+          <p class="hint">Lower values make each shape larger around the person.</p>
+          <label class="fld"><span>Overlap merge <span class="val" id="iouV">0.45</span></span>
+            <input type="range" id="iou" min="0.1" max="0.9" step="0.05" value="0.45"></label>
+          <p class="hint">How much two detections may overlap before they are treated as one person.</p>
+        </details>
+        <div class="fsec">
+          <h3 class="fsec-h">Model</h3>
+          <p class="hint" id="modelText"></p>
+          <button class="lnk" type="button" id="changeModel">Change the model</button>
         </div>
-      </section>
-    </main>
-
-    <div id="infoModal" class="modal hidden">
-      <div class="modal-content">
-        <span class="close-modal" data-modal="infoModal">&times;</span>
-        <h3 id="modalTitle">Setting Info</h3>
-        <p id="modalText"></p>
-      </div>
+      </aside>
+      <main class="main">
+        <p class="headline" id="headline"></p>
+        <section class="card">
+          <div class="stage">
+            <canvas id="out" aria-label="Masked video"></canvas>
+            <p class="veil" id="veil">Masking this picture</p>
+          </div>
+          <div class="ctl2 transport">
+            <button class="btn" type="button" id="play">Play</button>
+            <input type="range" id="seek" min="0" max="0" step="0.04" value="0" aria-label="Position in the video">
+            <span class="time" id="time">0:00 / 0:00</span>
+          </div>
+        </section>
+        <p class="hint">Masking can miss people, so it lowers your exposure but does not remove it. Jumping to another point darkens the screen until the new picture is masked.</p>
+      </main>
     </div>
-
-    <div id="disclaimerModal" class="modal hidden">
-      <div class="modal-content">
-        <span class="close-modal" data-modal="disclaimerModal">&times;</span>
-        <h3>⚠️ Important Disclaimer</h3>
-        <p>This is an experimental tool that is not meant to provide full protection against distressing content.</p>
-        <p>The machine learning models powering censorama are not perfect and will fail to detect bodies (particularly
-          bodies on the floor) and skip some frames, which will expose
-          you to unprocessed content.</p>
-        <p>For more information about how to maintain your mental health, you can go to: <a
-            href="https://www.bellingcat.com/resources/2022/11/23/how-to-maintain-mental-hygiene-as-an-open-source-researcher/"
-            target="_blank">Bellingcat: How to Maintain Mental Hygiene</a>.</p>
-        <button id="acceptDisclaimer" class="upload-btn" style="width: 100%; margin-top: 15px;">I Understand</button>
-      </div>
-    </div>
-
-    <div id="aboutModal" class="modal hidden">
-      <div class="modal-content">
-        <span class="close-modal" data-modal="aboutModal">&times;</span>
-        <h3>About Censorama</h3>
-        <p>Censorama is a browser-based tool designed to help researchers and investigators view potentially distressing
-          video content with reduced visual impact.</p>
-        <p>It uses <strong>YOLO26</strong> (plus legacy YOLO11) and <strong>RF-DETR Seg</strong> models running in your browser (via ONNX
-          Runtime) to detect and mask people in real-time.</p>
-        <p>RF-DETR models are loaded from Hugging Face and may take longer to start because they are significantly
-          larger files.</p>
-        <p><strong>Created by:</strong> Guillen Torres, Human Rights Center, Berkeley School of Law.</p>
-      </div>
-    </div>
-  </div>
+  </section>
+</div>
+<video id="src" playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+<script type="module" src="./app.js"></script>
 </body>
-
 </html>

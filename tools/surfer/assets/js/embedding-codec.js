@@ -11,6 +11,22 @@
  * (tests/embedding-codec.test.mjs).
  */
 
+/**
+ * The caption embedder. Saved projects record this id; vectors from any other
+ * model (all saves before 2026-11 used the English-only Xenova/all-MiniLM-L6-v2,
+ * also 384-d) live in a different space and must not be restored.
+ */
+export const EMBEDDING_MODEL = Object.freeze({
+  id: 'Xenova/paraphrase-multilingual-MiniLM-L12-v2',
+  revision: '2c4055b12046f11709e9df2c122e59ffbdc2f900',
+  dims: 384,
+});
+
+/** True when a saved project's embeddings came from the current model. */
+export function embeddingsMatchModel(metadata) {
+  return !!metadata && metadata.embeddingModel === EMBEDDING_MODEL.id;
+}
+
 export function float32ToBase64(arr) {
   const f32 = arr instanceof Float32Array ? arr : Float32Array.from(arr || []);
   const bytes = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength);

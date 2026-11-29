@@ -1,230 +1,55 @@
-# IJEPA Visual Search — Optimized
+# Image and video search
 
-A high-performance browser-based reverse image search using I-JEPA embeddings, optimized for large-scale datasets (500K+ images).
+A browser tool for investigators who need to sort and search a large pile of photos and video. You add images, videos or a whole folder. The tool keeps them as one collection, and you can look at it three ways:
 
-## Optimizations Implemented
+- **Groups.** Look-alike pictures are grouped together and laid out on a similarity map, so you can skim a few thousand items quickly.
+- **Search by image.** Give an example picture, or pick one from the collection, and every item is ranked by how much it looks like it.
+- **Search by description.** Type what you are looking for, for example "a white truck on a dirt road", and every picture and video frame is ranked by how well it fits. You can list the results by video, with times, and ask an object detector to check the top results and draw boxes.
 
-### 1. Int8 Quantized Embeddings
-- **Before**: Float32 = 5,120 bytes per embedding
-- **After**: Int8 = 1,280 bytes per embedding (75% reduction)
-- Pre-computed norms for fast similarity computation
-- Symmetric quantization: `scale = max(|values|) / 127`
+Files are read in the browser and never uploaded. The collection is saved in the browser's private storage (OPFS) and can be downloaded as a `.jjcollection` file and opened on another computer.
 
-### 2. Origin Private File System (OPFS)
-- 10-100x faster than IndexedDB for binary data
-- Direct file system access within the browser sandbox
-- Synchronous reads possible in Web Workers (future enhancement)
-- Persistent across sessions
+## What the results mean, and what they do not
 
-### 3. WebGPU-Accelerated Similarity Search
-- Batch compute similarities using GPU compute shaders
-- 100-1000x faster than CPU for large datasets
-- Automatic fallback to CPU if WebGPU unavailable
-- Processes candidates in parallel workgroups
+- A **group** means the model sees the pictures as visually alike: the same scene, angle, colours or layout. It is not a finding. Pictures of the same thing can land in different groups, and the number of groups is a choice you make.
+- A **search** always returns a ranking of the whole collection. The similarity number only compares items within that one search; it is not a confidence or a probability.
+- **No match does not mean absence.** The model can miss things that are small, cropped, mirrored, re-filmed, covered by text or seen from another angle, and video is only sampled every so many seconds. The object detector misses things too. Check the material before concluding that something is not there.
 
-### 4. K-Means Clustering
-- Hierarchical search: query clusters first, then search within top-k clusters
-- Reduces search space by 80-95% depending on cluster count
-- K-means++ initialization for better cluster quality
-- Configurable cluster count (4-64)
+The interface says all of this where the results appear.
 
-### 5. Virtual Scrolling
-- Only renders visible database items
-- Intersection Observer for lazy thumbnail loading
-- Smooth scrolling through 100K+ items
-- Fixed-height items for predictable layout
+## Models and servers contacted
 
-## Performance Expectations
+| What | Model | Licence | Download | When |
+|---|---|---|---|---|
+| Pictures | [SigLIP 2 base, patch 16, 224 px](https://huggingface.co/google/siglip2-base-patch16-224), vision tower, 8-bit (`onnx-community/siglip2-base-patch16-224-ONNX` at commit `ba1f3b08`) | Apache-2.0 | about 95 MB | first time files are added |
+| Descriptions | The same model's text tower, 8-bit, plus its tokenizer | Apache-2.0 | about 318 MB | first description search |
+| Detector | [Grounding DINO tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny) (`onnx-community/grounding-dino-tiny-ONNX` at commit `ff690b0a`), fp16 on WebGPU or 8-bit on the processor | Apache-2.0 | about 360 MB or 204 MB | first "Check with the object detector" |
 
-| Dataset Size | Storage Size | Search Time (GPU) | Search Time (CPU) |
-|-------------|--------------|-------------------|-------------------|
-| 10K images  | ~15 MB       | 5-10 ms          | 50-100 ms         |
-| 100K images | ~150 MB      | 20-50 ms         | 500-1000 ms       |
-| 500K images | ~750 MB      | 50-100 ms        | 2-5 seconds       |
+The models come from Hugging Face; the transformers.js library and the ONNX runtime's WebAssembly file (about 27 MB) come from the jsDelivr CDN. The browser caches all of them, so after the first use the tool works offline. No other server is contacted; the fonts are self-hosted in `../shared/fonts/`.
 
-*With clustering enabled (k=32), search times reduced by ~90%*
+SigLIP 2 replaced CLIP ViT-B/32 because it is markedly better at matching descriptions to pictures and its text tower is multilingual. The cost is size: its text tower carries a 256,000-word vocabulary, which is why it is downloaded only when you first search by description. The earlier I-JEPA mode was removed: its 634 MB weights were the largest file in the repository, it had no text search and it was the weakest at finding the same scene.
 
-## Architecture
+## How it works
+
+- `index.html` holds the markup and the tool's own layout CSS; colours, type and components come from `../shared/toolkit.css`.
+- `app.js` reads files, runs the model with [transformers.js](https://github.com/huggingface/transformers.js) 4.3.2 (loaded from jsDelivr at that exact version), stores the collection and draws the three views. It uses WebGPU when the browser has it and the processor otherwise.
+- `worker.js` groups the collection (spherical k-means with a fixed seed) and lays out the map with [UMAP](https://github.com/PAIR-code/umap-js) 1.4.0 (vendored), off the main thread. The same collection gives the same groups and map every time.
+- Each picture becomes a 768-number vector, stored as 8-bit integers. Searches compare the query with every item in the collection; there is no approximate index, so nothing is skipped.
+- Videos are sampled at a fixed interval (one frame a second by default, at most 600 frames per video; change it under "How video is read"). Each sampled frame becomes its own item with its time.
+- Full-size images and frames are kept in the browser's storage so they open at full size and can be checked by the detector. A collection file holds only thumbnails and vectors.
+
+## Running it
+
+Serve the repository root with any static server and open `/jepajepa/`:
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      Browser Main Thread                     │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
-│  │   UI/UX     │  │  ONNX       │  │   Virtual Scroll    │  │
-│  │  Handlers   │  │  Runtime    │  │   + Lazy Loading    │  │
-│  └─────────────┘  └─────────────┘  └─────────────────────┘  │
-├─────────────────────────────────────────────────────────────┤
-│                       Data Layer                             │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
-│  │  Int8       │  │  K-Means    │  │   Pre-computed      │  │
-│  │  Embeddings │  │  Clusters   │  │   Norms             │  │
-│  └─────────────┘  └─────────────┘  └─────────────────────┘  │
-├─────────────────────────────────────────────────────────────┤
-│                      Storage Layer                           │
-│  ┌─────────────────────────────────────────────────────────┐│
-│  │                    OPFS (Binary Files)                  ││
-│  │   embeddings.bin │ norms.bin │ centroids.bin │ meta.json││
-│  └─────────────────────────────────────────────────────────┘│
-├─────────────────────────────────────────────────────────────┤
-│                      Compute Layer                           │
-│  ┌─────────────────────┐  ┌─────────────────────────────┐   │
-│  │   WebGPU Compute    │  │   CPU Fallback              │   │
-│  │   Similarity Shader │  │   (when GPU unavailable)    │   │
-│  └─────────────────────┘  └─────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
+python3 -m http.server 8000
 ```
 
-## File Format (Export)
+It needs a recent Chrome, Edge, Firefox or Safari. WebGPU makes adding files several times faster but is not required.
 
-Binary format for efficient storage:
+## Known limits
 
-```
-[4 bytes]     Header length (uint32)
-[N bytes]     JSON header (metadata, cluster assignments, config)
-[M bytes]     Int8 embeddings (count × 1280)
-[K bytes]     Float32 norms (count × 4)
-[C bytes]     Float32 centroids (optional, k × 1280 × 4)
-```
-
-## Usage
-
-### Setup
-
-1. The I-JEPA model (~600MB) downloads from Hugging Face (`onnx-community/ijepa_vith14_1k`) on first use
-2. Serve with a local HTTP server:
-   ```bash
-   python -m http.server 8080
-   ```
-3. Open `http://localhost:8080`
-
-### Building the Database
-
-1. Wait for all three status indicators to turn green:
-   - Model loaded
-   - WebGPU ready (or CPU fallback)
-   - OPFS ready
-
-2. Configure settings:
-   - **Keyframes/video**: How many frames to extract from videos
-   - **Clusters (k-means)**: Number of clusters for hierarchical search
-
-3. Pick an embedding model in the header: **I-JEPA**, **CLIP**, or
-   **Concept (OWLv2 + CLIP)**. Concept mode reveals a **Concept prompt** input:
-   enter a text prompt like `red cars`, and an OWLv2 zero-shot detector
-   (`onnx-community/owlv2-base-patch16-ensemble-ONNX`, lazy-loaded, WebGPU fp16
-   with WASM q8 fallback) scans each image/frame so that **only the matching
-   regions are cropped, CLIP-embedded, and stored** — non-matching files/frames
-   are skipped. Since crops are CLIP embeddings, text search keeps working.
-
-3. Drag and drop images/videos or click to browse
-
-4. Database auto-saves to OPFS after processing
-
-### Searching
-
-1. Switch to "Search" tab
-2. Upload a query image
-3. Click "Search"
-4. Results show similarity percentage and cluster assignment
-
-### Database Management
-
-- **Recluster**: Rebuild k-means clusters (useful after adding many items)
-- **Export**: Download binary database file
-- **Import**: Load a previously exported database
-- **Clear**: Delete all data
-
-## WebGPU Compute Shader
-
-The similarity computation runs on the GPU:
-
-```wgsl
-@compute @workgroup_size(64)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let idx = gid.x;
-    if (idx >= numCandidates) { return; }
-    
-    var dot: i32 = 0;
-    let base = idx * DIM;
-    
-    for (var i = 0u; i < DIM; i++) {
-        dot += query[i] * candidates[base + i];
-    }
-    
-    let similarity = f32(dot) / (queryNorm * norms[idx]);
-    results[idx] = similarity;
-}
-```
-
-## Browser Requirements
-
-| Feature | Chrome | Firefox | Safari | Edge |
-|---------|--------|---------|--------|------|
-| OPFS    | 102+   | 111+    | 15.2+  | 102+ |
-| WebGPU  | 113+   | 🚧      | 🚧     | 113+ |
-| WASM    | ✅     | ✅      | ✅     | ✅   |
-
-*🚧 = Behind flag or in development*
-
-## Memory Considerations
-
-| Component | Size per 100K images |
-|-----------|---------------------|
-| Int8 Embeddings | 128 MB |
-| Float32 Norms | 400 KB |
-| Thumbnails | ~500 MB (100x100 JPEG) |
-| Metadata | ~10 MB |
-| **Total** | ~650 MB |
-
-Thumbnails are stored as data URLs in metadata for simplicity. For even larger datasets, consider:
-- Storing thumbnails separately in OPFS
-- Using even smaller thumbnails (50x50)
-- Lazy-loading thumbnails from a CDN
-
-## Future Enhancements
-
-- [ ] Web Worker for background processing
-- [ ] SIMD-accelerated CPU fallback
-- [ ] Product Quantization for further compression
-- [ ] Streaming video processing
-- [ ] Multi-query batch search
-- [ ] Incremental clustering (add to clusters without full rebuild)
-
-## Troubleshooting
-
-**WebGPU not available**
-- Update Chrome/Edge to latest version
-- Check `chrome://gpu` for WebGPU status
-- Fallback to CPU is automatic
-
-**Concept mode: the detector (Grounding DINO)**
-- Concept mode uses **Grounding DINO** (`onnx-community/grounding-dino-tiny-ONNX`)
-  for zero-shot, text-prompted detection, running on **WebGPU (fp16)** by default.
-  It was chosen over OWLv2 specifically because OWLv2's detection head is silently
-  miscomputed by ORT's WebGPU backend (returns all-zero scores → nothing detected),
-  whereas Grounding DINO computes correctly on WebGPU and is much faster there than
-  OWLv2 on CPU (~seconds/frame vs ~40s).
-- Grounding DINO emits many low-confidence candidate boxes, so the concept score
-  threshold is higher (0.3) than OWLv2's, and crops are capped per frame
-  (`CONCEPT_MAX_BOXES`). If you get too few/many matches, tune `CONCEPT_THRESHOLD`.
-- The **"Detector on CPU"** toggle under the concept prompt forces the WASM path
-  (slower) for GPUs where the WebGPU session misbehaves. Takes effect on the next
-  detector load (fresh page load). A catchable WebGPU init failure also falls back
-  to WASM automatically.
-- Video is one detection *per frame*: WebGPU keeps this fast; on the CPU fallback a
-  long clip can take minutes (and, without a worker, blocks the UI during each frame).
-
-**OPFS not working**
-- Ensure you're serving via HTTP (not file://)
-- Check browser storage quota
-- Try incognito mode to rule out extensions
-
-**Slow initial load**
-- Model is ~600MB, cached after first load
-- Large databases load from OPFS on startup
-
-**Out of memory**
-- Reduce thumbnail size
-- Use fewer clusters
-- Process images in smaller batches
+- Adding files runs on the page's main thread, so the page can feel slow while a large folder is read, especially without WebGPU.
+- The map lays out at most 4,000 evenly spaced items; the group lists always include every item.
+- Removing an item does not shrink the thumbnail file until the collection is deleted.
+- Collections made by the earlier version (CLIP or I-JEPA) cannot be searched with the new model. The tool offers to remove them; the files have to be added again.

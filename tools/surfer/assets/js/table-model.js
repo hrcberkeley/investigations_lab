@@ -13,8 +13,8 @@ export const TABLE_COLUMNS = [
   { key: 'community', label: 'Community', type: 'text' },
   { key: 'followers', label: 'Followers', type: 'number' },
   { key: 'posts', label: 'Posts', type: 'number' },
-  { key: 'score', label: 'CIB score', type: 'number' },
-  { key: 'indicators', label: 'Indicators', type: 'number' },
+  { key: 'score', label: 'Score', type: 'number' },
+  { key: 'indicators', label: 'Signals', type: 'number' },
 ];
 
 export function buildTableRow(node, communityName) {

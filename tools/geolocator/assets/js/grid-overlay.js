@@ -51,7 +51,10 @@
       return;
     }
 
-    const cellSizeMeters = gridSizeKm * 1000;
+    // Web Mercator stretches distances by 1/cos(latitude), so a cell of N ground metres
+    // spans N / cos(lat) projected metres. The cell is exact at the map centre's latitude.
+    const centerLat = map.getCenter().lat;
+    const cellSizeMeters = (gridSizeKm * 1000) / Math.max(0.05, Math.cos(centerLat * Math.PI / 180));
     if (cellSizeMeters <= 0) {
       return;
     }
@@ -72,6 +75,13 @@
     const endY = Math.ceil(maxY / cellSizeMeters) * cellSizeMeters;
 
     gridLayer.clearLayers();
+    const hint = document.getElementById('mapGridHint');
+    const lineCount = (endX - startX) / cellSizeMeters + (endY - startY) / cellSizeMeters;
+    if (lineCount > 400) {
+      if (hint) hint.textContent = 'At this zoom the grid would need more than 400 lines, so it is hidden. Zoom in or choose larger cells.';
+      return;
+    }
+    if (hint) hint.textContent = `Cells are ${gridSizeKm} km on the ground at the centre of the map (latitude ${centerLat.toFixed(1)}°) and drift slightly toward the top and bottom edges.`;
 
     for (let x = startX; x <= endX; x += cellSizeMeters) {
       const startPoint = L.point(x, minY);
@@ -79,8 +89,8 @@
       const startLatLng = crs.unproject(startPoint);
       const endLatLng = crs.unproject(endPoint);
       const line = L.polyline([startLatLng, endLatLng], {
-        color: '#FFD700',
-        opacity: 0.35,
+        color: '#c8102e',
+        opacity: 0.5,
         weight: gridThicknessPx,
         interactive: false
       });
@@ -93,8 +103,8 @@
       const startLatLng = crs.unproject(startPoint);
       const endLatLng = crs.unproject(endPoint);
       const line = L.polyline([startLatLng, endLatLng], {
-        color: '#FFD700',
-        opacity: 0.35,
+        color: '#c8102e',
+        opacity: 0.5,
         weight: gridThicknessPx,
         interactive: false
       });
@@ -150,7 +160,7 @@
 
   function syncUI() {
     if (toggleBtn) {
-      toggleBtn.textContent = gridEnabled ? 'Hide Grid' : 'Show Grid';
+      toggleBtn.textContent = gridEnabled ? 'Hide the grid' : 'Show the grid';
       toggleBtn.classList.toggle('active', gridEnabled);
       toggleBtn.setAttribute('aria-pressed', gridEnabled ? 'true' : 'false');
     }

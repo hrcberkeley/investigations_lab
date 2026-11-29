@@ -19,7 +19,7 @@ function ensureToastHost() {
   return host;
 }
 
-const TOAST_ICONS = { info: 'ℹ️', success: '✅', warning: '⚠️', error: '⛔' };
+const TOAST_ICONS = { info: '', success: '', warning: '', error: '' };
 
 export function toast(message, { type = 'info', duration } = {}) {
   const host = ensureToastHost();

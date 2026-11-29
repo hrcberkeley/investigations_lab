@@ -85,7 +85,7 @@ map.on('pm:create', e => {
   if (mapMode === 'angles') {
     if (anglesAOILayer) map.removeLayer(anglesAOILayer);
     anglesAOILayer = e.layer.addTo(map);
-    document.getElementById('status').textContent = 'Area selected - adjust settings and click Fetch';
+    document.getElementById('status').textContent = 'The area is set. Choose the angle range and search.';
   }
 });
 
@@ -102,7 +102,7 @@ function updateAngleMode() {
   const minAngle = document.getElementById('minAngle');
   const maxAngle = document.getElementById('maxAngle');
   
-  rangeHint.textContent = `Allowed: 0—${maxAllowed}°`;
+  rangeHint.textContent = `Angles run from 0 to ${maxAllowed} degrees.`;
   
   if (+minAngle.value > maxAllowed) minAngle.value = maxAllowed;
   if (+maxAngle.value > maxAllowed) maxAngle.value = maxAllowed;
@@ -112,7 +112,7 @@ function buildAnglesOverpassQL(polygonLatLngs, includedHighways) {
   const ring = polygonLatLngs.map(ll => `${ll.lat} ${ll.lng}`).join(' ');
   const hwyRegex = includedHighways.length ? `~"^(${includedHighways.join('|')})$"` : `~".*"`;
   return `
-[out:json][timeout:60];
+[out:json][timeout:25];
 way(poly:"${ring}")["highway"${includedHighways.length ? hwyRegex : ''}]
   ["highway"!~"footway|path|cycleway|bridleway|steps|corridor|via_ferrata|pedestrian"];
 out geom;
@@ -120,56 +120,15 @@ out geom;
 }
 
 async function fetchOSMRoads(ql) {
-  try {
-    let resp;
-    let errorText = 'No error details available';
-    const endpoints = [
-      'https://lz4.overpass-api.de/api/interpreter',
-      'https://overpass-api.de/api/interpreter',
-      'https://overpass.kumi.systems/api/interpreter'
-    ];
-
-    for (const endpoint of endpoints) {
-      try {
-        resp = await fetch(endpoint, {
-          method: 'POST', 
-          body: new URLSearchParams({ data: ql }),
-          signal: AbortSignal.timeout(30000) // 30 second timeout
-        });
-        if (resp.ok) break;
-        errorText = await resp.text().catch(() => 'No error details available');
-      } catch (e) {
-        if (e.name === 'AbortError') throw e;
-        errorText = e.message;
-      }
-    }
-    
-    if (!resp || !resp.ok) {
-      throw new Error(`Overpass API error (${resp ? resp.status : 'network'}): ${errorText.substring(0, 200)}`);
-    }
-    
-    const data = await resp.json();
-    
-    if (!data || !Array.isArray(data.elements)) {
-      throw new Error('Invalid response format from Overpass API');
-    }
-    
-    const features = (data.elements || [])
-      .filter(el => el.type === 'way' && Array.isArray(el.geometry))
-      .map(el => ({
-        type: 'Feature',
-        properties: { id: el.id, tags: el.tags || {} },
-        geometry: { type: 'LineString', coordinates: el.geometry.map(g => [g.lon, g.lat]) }
-      }));
-    
-    return { type: 'FeatureCollection', features };
-  } catch (error) {
-    console.error('Error fetching OSM roads:', error);
-    if (error.name === 'AbortError') {
-      throw new Error('Request timed out. The area might be too large or the server is slow. Try a smaller polygon.');
-    }
-    throw new Error(`Failed to fetch road data: ${error.message}`);
-  }
+  const data = await overpassFetch(ql);
+  const features = data.elements
+    .filter(el => el.type === 'way' && Array.isArray(el.geometry))
+    .map(el => ({
+      type: 'Feature',
+      properties: { id: el.id, tags: el.tags || {} },
+      geometry: { type: 'LineString', coordinates: el.geometry.map(g => [g.lon, g.lat]) }
+    }));
+  return { type: 'FeatureCollection', features };
 }
 
 function angleBetween(b1, b2, modeMax) {
@@ -266,13 +225,12 @@ async function fetchAnglesData() {
   try {
     if (typeof turf === 'undefined') {
       showToast('The geometry library failed to load. Refresh the page and try again.', { type: 'error' });
-      document.getElementById('status').textContent = 'Turf.js not loaded';
+      document.getElementById('status').textContent = 'The geometry library did not load.';
       return;
     }
 
     if (!anglesAOILayer || !anglesAOILayer.getLatLngs) {
-      showToast('Draw a polygon area first using the drawing tools.', { type: 'error' });
-      document.getElementById('status').textContent = 'Draw a polygon to start';
+      document.getElementById('status').textContent = 'Draw the search area first with the polygon button at the top right of the map.';
       return;
     }
 
@@ -287,18 +245,18 @@ async function fetchAnglesData() {
     }
     
     if (minA < 0 || maxA > maxAllowed || minA > maxA) {
-      showToast(`Invalid angle range. Min must be ≥ 0, Max must be ≤ ${maxAllowed}°, and Min must be ≤ Max.`, { type: 'error' });
+      showToast(`The range must run from a lower to a higher angle between 0 and ${maxAllowed} degrees.`, { type: 'error' });
       return;
     }
     
     if (minA === maxA) {
-      showToast('Minimum and maximum angles cannot be the same.', { type: 'error' });
+      showToast('The two ends of the range are the same. Widen it by at least one degree.', { type: 'error' });
       return;
     }
 
     const hwys = Array.from(document.querySelectorAll('.hwy:checked')).map(cb => cb.value);
     
-    document.getElementById('status').textContent = 'Fetching OSM roads from Overpass...';
+    document.getElementById('status').textContent = 'Asking OpenStreetMap for the roads in the area. This can take up to a minute when the servers are busy.';
     
     // Don't clear the AOI layer, only the results
     anglesAllRoadsLayer.clearLayers();
@@ -307,8 +265,7 @@ async function fetchAnglesData() {
 
     const ring = extractLeafletRing(anglesAOILayer);
     if (!ring || ring.length < 3) {
-      showToast('Draw a valid polygon with at least three points.', { type: 'error' });
-      document.getElementById('status').textContent = 'Invalid polygon area';
+      document.getElementById('status').textContent = 'The area needs at least three corners.';
       return;
     }
     
@@ -319,7 +276,7 @@ async function fetchAnglesData() {
       anglesAllRoadsLayer.addData(fc);
     }
 
-    document.getElementById('status').textContent = `Fetched ${fc.features.length} ways. Computing...`;
+    document.getElementById('status').textContent = `Received ${fc.features.length} roads. Measuring the junctions.`;
     
     const modeMax = maxAllowed;
     const result = computeMatchesAsPointsAndSegments(fc, minA, maxA, modeMax);
@@ -329,7 +286,7 @@ async function fetchAnglesData() {
 
     const nPts = result.points.features.length;
     const nSegs = result.segments.features.length;
-    document.getElementById('status').textContent = `Found ${nPts} intersections and ${nSegs} segments in ${minA}—${maxA}° range`;
+    document.getElementById('status').textContent = `${nPts} junctions and ${nSegs} road pieces meet at ${minA} to ${maxA} degrees in this area.`;
     
     if (nPts || nSegs) {
       const group = L.featureGroup([anglesSegmentsLayer, anglesIntersectionsLayer]);
@@ -337,15 +294,14 @@ async function fetchAnglesData() {
     }
   } catch (err) {
     console.error(err);
-    document.getElementById('status').textContent = 'Error: ' + err.message;
-    showToast('Overpass request failed. Try a smaller area or fewer road types.', { type: 'error' });
+    document.getElementById('status').textContent = err.message;
   }
 }
 
 function downloadIntersections() {
   const fc = anglesIntersectionsLayer.toGeoJSON();
   if (!fc.features.length) {
-    showToast('There are no intersections to download.', { type: 'error' });
+    showToast('There are no junctions to download yet.', { type: 'error' });
     return;
   }
   const blob = new Blob([JSON.stringify(fc, null, 2)], { type: 'application/json' });
@@ -358,7 +314,7 @@ function downloadIntersections() {
 function downloadSegments() {
   const fc = anglesSegmentsLayer.toGeoJSON();
   if (!fc.features.length) {
-    showToast('There are no segments to download.', { type: 'error' });
+    showToast('There are no road pieces to download yet.', { type: 'error' });
     return;
   }
   const blob = new Blob([JSON.stringify(fc, null, 2)], { type: 'application/json' });

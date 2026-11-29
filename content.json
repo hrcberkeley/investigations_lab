@@ -236,7 +236,7 @@
       "summary": "Think about data relationally: where it is produced, how it is shaped, and where it is likely to live.",
       "file": "sheets/searching.docx",
       "tools": [
-        "deepresearch",
+        "queryforge",
         "sidekick"
       ],
       "step": 4
@@ -260,7 +260,7 @@
       "summary": "Build a Google search engine over sources you choose, trading completeness for precision and less personalization.",
       "file": "sheets/pse.docx",
       "tools": [
-        "deepresearch"
+        "queryforge"
       ]
     },
     {
@@ -328,19 +328,9 @@
       "stage": "find",
       "kind": "browser",
       "name": "QueryForge",
-      "summary": "A GDELT query builder with a bundled directory of news outlets by country, for monitoring coverage of an event.",
-      "launch": "queryforge/query-forge-v4.html",
+      "summary": "Build systematic searches across the news outlets of a country and keep track of which sources and date windows you have covered.",
+      "launch": "queryforge/",
       "image": "images/tools/queryforge.jpg"
-    },
-    {
-      "id": "deepresearch",
-      "stage": "find",
-      "kind": "browser",
-      "name": "Deep Research Agent",
-      "summary": "Local agentic research in the browser over a Google Programmable Search Engine, so you control the sources the model reads.",
-      "launch": "deep-research-agent/",
-      "needs": "Downloads a language model of a gigabyte or more the first time, and works best on a laptop or desktop with a recent browser.",
-      "image": "images/tools/deepresearch.jpg"
     },
     {
       "id": "canary",
@@ -381,6 +371,16 @@
       "image": "images/tools/geolocator.jpg"
     },
     {
+      "id": "autobolt",
+      "stage": "verify",
+      "kind": "browser",
+      "name": "AutoBolt",
+      "summary": "Suggest the likely region of a street-level photo as a lead to check in Geolocator. Half of its guesses on our test photos were more than 477 km off, so every lead needs verifying.",
+      "launch": "autobolt/",
+      "needs": "Downloads a 167 MB model the first time you open it.",
+      "image": "images/tools/autobolt.jpg"
+    },
+    {
       "id": "kiln",
       "stage": "verify",
       "kind": "browser",
@@ -395,9 +395,9 @@
       "stage": "analyze",
       "kind": "browser",
       "name": "EmbedScape",
-      "summary": "Explore text, images or video by meaning: see semantic clusters and search within the collection.",
+      "summary": "See a collection of texts as a map of meaning, and search it by what passages are about rather than the words they use, across languages.",
       "launch": "embedscape/",
-      "needs": "Downloads an image model the first time you open it.",
+      "needs": "Downloads a text model of about 135 MB the first time you open it.",
       "image": "images/tools/embedscape.jpg"
     },
     {
@@ -405,20 +405,10 @@
       "stage": "analyze",
       "kind": "browser",
       "name": "Jepa! Jepa!",
-      "summary": "Cluster images and video by visual similarity and run reverse image search over your own collection.",
+      "summary": "Group a collection of images and videos by visual similarity, and search it with a picture or a written description.",
       "launch": "jepajepa/",
-      "needs": "Downloads about 600 MB of image models the first time you open it.",
+      "needs": "Downloads an image model of about 95 MB the first time, and about 320 MB more the first time you search by description.",
       "image": "images/tools/jepajepa.jpg"
-    },
-    {
-      "id": "videologue",
-      "stage": "analyze",
-      "kind": "browser",
-      "name": "Videologue",
-      "summary": "Build a catalogue of the faces, people, vehicles and buildings that appear across hours of video.",
-      "launch": "videologue/",
-      "needs": "Best on a laptop or desktop.",
-      "image": "images/tools/videologue.jpg"
     },
     {
       "id": "brag",
@@ -427,7 +417,8 @@
       "name": "B-RAG",
       "summary": "Build a database from your documents and ask questions of it with a local model.",
       "launch": "b-rag/",
-      "image": "images/tools/brag.jpg"
+      "image": "images/tools/brag.jpg",
+      "needs": "Downloads about 1.9 GB of models the first time, and works best on a laptop or desktop with a recent browser."
     },
     {
       "id": "transcriber",
@@ -436,7 +427,7 @@
       "name": "HRC Transcribe",
       "summary": "Extract the audio from video and transcribe it with Whisper, entirely in the browser.",
       "launch": "transcribe/",
-      "needs": "Downloads a large speech model the first time, and is much faster on a computer with a recent graphics card.",
+      "needs": "Downloads a speech model of about 560 MB the first time, and is much faster on a computer with a recent graphics card.",
       "image": "images/tools/transcriber.jpg"
     },
     {
@@ -446,7 +437,7 @@
       "name": "HRC Translate",
       "summary": "Translation in the browser with Meta's NLLB-200, covering more than 200 languages including many minority languages.",
       "launch": "translate/",
-      "needs": "Downloads a translation model of several hundred MB the first time you open it.",
+      "needs": "Downloads a translation model of about 900 MB the first time you open it.",
       "image": "images/tools/translate.jpg"
     },
     {
