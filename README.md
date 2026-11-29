@@ -29,9 +29,11 @@ The Chrome extensions and desktop apps (Sidekick, Canary, Save to Sheets, HRC Ar
 
 Add an entry to `content.json` and reload the page. Nothing else needs to change.
 
+- **Stage:** `id`, `name`, `line` (one sentence) and `protocol` (the matching part of the Berkeley Protocol, shown on the stage).
 - **Worksheet:** `id`, `stage`, `title`, `version`, `summary`, and `file` (`sheets/<id>.docx`). Optionally `tools` (ids of the tools that go with it, linked both ways) and `step` (its place in the suggested starting path). Then run `python3 sheets/build.py` to make its page.
 - **Tool:** `id`, `stage`, `kind` (`browser`, `extension` or `desktop`), `name`, `summary`, and at least one of `launch` (path under `tools/`), `store` (a Chrome Web Store URL) and `source` (a repository URL). Optionally `image` (a screenshot, usually `images/tools/<id>.jpg`, 16:10) and `needs` (what it downloads or requires).
 - **Investigation:** `title`, `url` and `year`.
+- **Reading:** `title`, `by`, `url`, `note`, and `year` when it has one. Readings are listed under Readings, after the Berkeley Protocol.
 
 `stage` is one of the `id`s in `stages`.
 

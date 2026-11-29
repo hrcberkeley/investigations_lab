@@ -4,70 +4,100 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Investigations Lab Kit</title>
-<meta name="description" content="Worksheets and open tools from ten years of the Human Rights Center Investigations Lab at UC Berkeley, shared so other labs can start their own.">
+<meta name="description" content="Worksheets and browser tools that put the Berkeley Protocol on Digital Open Source Investigations into practice, from ten years of the Human Rights Center Investigations Lab at UC Berkeley.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=Space+Mono:wght@400;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23f1ebdf'/%3E%3Ccircle cx='17' cy='17' r='8' fill='%23c8102e'/%3E%3Ccircle cx='15' cy='15' r='8' fill='none' stroke='%231f1c1a' stroke-width='2.5'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Red+Hat+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' fill='%23c8102e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="cover" id="hero">
-  <div class="masthead"><span>Human Rights Center · UC Berkeley School of Law</span><span>2016–2026</span></div>
-  <div class="field-wrap"><canvas id="field" aria-hidden="true"></canvas></div>
-  <h1 class="misreg" data-text="Investigations Lab">Investigations Lab</h1>
-  <div class="cover-foot">
-    <p class="tagline">Ten years of <span>looking carefully<svg class="draw" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 9 C 30 3, 62 12, 96 7 S 160 4, 198 9"/></svg></span></p>
-    <div class="about">
-      <p class="lede">To celebrate ten years of the Lab, we're sharing a starter kit: the methodological guides we use to train our own teams, and a set of easy-to-use tools to go with them, so that other labs can build on our work and start their own.</p>
-      <nav aria-label="On this page"><a class="ink-link" href="#kit">Explore the kit</a><a class="ink-link" href="tools/">See all the tools</a><a class="ink-link" href="#investigations">See the investigations</a></nav>
-    </div>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="lab" href="./"><span class="mark" aria-hidden="true"></span><span><b>Human Rights Center Investigations Lab</b><br><span class="muted">UC Berkeley School of Law</span></span></a>
+    <nav aria-label="Main">
+      <a href="#start">Where to start</a>
+      <a href="#stages">The six stages</a>
+      <a href="tools/">All tools</a>
+      <a href="#readings">Readings</a>
+      <a href="#investigations">Investigations</a>
+    </nav>
   </div>
 </header>
 
-<main>
-  <section class="intro" id="kit" aria-labelledby="kit-h">
-    <h2 id="kit-h">Six stages of an investigation, each with worksheets to guide the method and tools to support it.</h2>
-    <p class="big">The worksheets are the heart of the kit. They're the guides we use to teach the method in the Lab, and the tools we've built along the way sit beside them to make some of that work a little easier.</p>
-    <ol class="rules">
-      <li><b>i.</b><h3>The method, step by step</h3><p>Each worksheet takes one part of an investigation, from framing the question and planning the search to keeping a record and checking what you find, and walks through it in a way that holds up whatever software you end up using.</p></li>
-      <li><b>ii.</b><h3>Written for teaching</h3><p>They come out of how we train students in the Lab, so they're meant to be worked through together as a team, adapted to your own cases and passed on to the next group.</p></li>
-      <li><b>iii.</b><h3>Tools that stay out of the way</h3><p>Most of the tools run in your browser, so whatever you load into them stays on your own device. They have clear interfaces and need little or no installation, so nobody has to know how to program to use them.</p></li>
-    </ol>
-    <p class="note">The tools are prototypes. They work, but treat them as demonstrations of what current technology makes possible, and check their results.</p>
+<main id="main">
+  <section class="wrap hero" aria-labelledby="title">
+    <div class="hero-text">
+      <h1 id="title">Investigations Lab Kit</h1>
+      <p class="tagline">Ten years of looking carefully</p>
+      <p class="lede">The worksheets and browser tools we use to train our own teams, shared so that other labs can build on our work and start their own. They put the <a href="https://humanrights.berkeley.edu/publications/berkeley-protocol-on-digital-open-source-investigations/">Berkeley Protocol on Digital Open Source Investigations</a>, which the Human Rights Center developed with the UN Human Rights Office, into practice.</p>
+    </div>
+    <div class="hero-record">
+      <h2 class="small-h">Record of this kit</h2>
+      <dl class="record" id="kit-record"></dl>
+    </div>
   </section>
 
-  <section class="contents" aria-labelledby="contents-h">
-    <h2 id="contents-h">Contents</h2>
-    <p class="path-note">If your lab is just starting out, the circled worksheets are a good place to begin. Read in that order, they follow one investigation from its first question to a verified piece of evidence.</p>
-    <ol class="toc-list"></ol>
+  <section class="wrap block" id="start" aria-labelledby="start-h">
+    <h2 id="start-h">Where to start</h2>
+    <ul class="paths">
+      <li><a href="#starting"><b>Starting a lab</b><span>Follow six worksheets in order, from a first question to verified evidence, with the Protocol beside them.</span></a></li>
+      <li><a href="#readings"><b>Teaching or researching</b><span>The Berkeley Protocol and the readings we build on, and how to credit this kit.</span></a></li>
+      <li><a href="#stages"><b>Looking for a guide or a tool</b><span>Find the stage of the investigation you are in, with its worksheets and the tools that support them.</span></a></li>
+    </ul>
   </section>
 
-  <div class="kit-body">
-    <nav class="rail" aria-label="Stages"><ol></ol></nav>
-    <div id="stages"></div>
-  </div>
+  <section class="wrap block" id="starting" aria-labelledby="starting-h">
+    <div class="block-head">
+      <h2 id="starting-h">Starting a lab</h2>
+      <p>These six worksheets come out of how we train students in the Lab. Worked through together in this order, they follow one investigation from its first question to a verified piece of evidence. Read them alongside the Berkeley Protocol, and adapt them to your own cases.</p>
+    </div>
+    <ol class="path" id="path"></ol>
+  </section>
 
-  <section class="investigations" id="investigations" aria-labelledby="inv-h">
-    <h2 id="inv-h">Ten years of investigations</h2>
-    <p>The projects the Lab has published, year by year, each linked to its page at the Human Rights Center.</p>
-    <div class="timeline"></div>
+  <section class="wrap block" id="stages" aria-labelledby="stages-h">
+    <div class="block-head">
+      <h2 id="stages-h">The six stages of an investigation</h2>
+      <p>Each stage has the worksheets that teach its method and the tools that support it. Read a tool's worksheet before you rely on the tool: the tools are working prototypes, and their output is a lead to verify, not a finding.</p>
+    </div>
+    <nav class="chain-nav" aria-label="Stages"><ol class="chain" id="chain"></ol></nav>
+    <div id="stage-list"></div>
+  </section>
+
+  <section class="wrap block" id="readings" aria-labelledby="readings-h">
+    <div class="block-head">
+      <h2 id="readings-h">Readings</h2>
+      <p>The kit builds on the Berkeley Protocol. These are the readings we start from.</p>
+    </div>
+    <ul class="readings" id="readings-list"></ul>
+    <div class="credit">
+      <h3>Using these materials</h3>
+      <p>You are welcome to use and adapt the worksheets and tools. If you do, please credit the Human Rights Center Investigations Lab, UC Berkeley School of Law. For a worksheet, for example:</p>
+      <p class="cite">Human Rights Center Investigations Lab, UC Berkeley School of Law. <i>Digital Verification</i>. Worksheet, July 2025.</p>
+    </div>
+  </section>
+
+  <section class="wrap block" id="investigations" aria-labelledby="inv-h">
+    <div class="block-head">
+      <h2 id="inv-h">Ten years of investigations</h2>
+      <p>The projects the Lab has published, each linked to its page at the Human Rights Center.</p>
+    </div>
+    <div id="inv"></div>
   </section>
 </main>
 
 <footer class="foot">
-  <div>
-    <p class="mark">Human Rights Center <span>Investigations Lab</span></p>
-    <p>UC Berkeley School of Law</p>
+  <div class="wrap foot-in">
+    <p><b>Human Rights Center Investigations Lab</b><br><span class="muted">UC Berkeley School of Law</span></p>
+    <nav aria-label="Elsewhere">
+      <a href="https://humanrights.berkeley.edu/investigations-lab/">The Lab</a>
+      <a href="https://humanrights.berkeley.edu/10-years-of-the-investigations-lab/">Ten years of the Lab</a>
+      <a href="https://github.com/hrcberkeley/investigations_lab">This kit on GitHub</a>
+      <a href="https://github.com/hrcberkeley/investigations_lab/issues">Report a problem</a>
+    </nav>
   </div>
-  <nav aria-label="Elsewhere">
-    <a href="https://humanrights.berkeley.edu/investigations-lab/">The Lab</a>
-    <a href="https://humanrights.berkeley.edu/10-years-of-the-investigations-lab/">Ten years of the Lab</a>
-    <a href="https://github.com/hrcberkeley/investigations_lab">This kit on GitHub</a>
-    <a href="https://github.com/hrcberkeley/investigations_lab/issues">Report a problem</a>
-  </nav>
 </footer>
-
 <script type="module" src="app.js"></script>
 </body>
 </html>

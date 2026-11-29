@@ -165,32 +165,38 @@
     {
       "id": "frame",
       "name": "Frame",
-      "line": "Turn a research question into a data hypothesis, and plan for your wellbeing."
+      "line": "Turn a research question into a data hypothesis, and plan for your wellbeing.",
+      "protocol": "Preparation: threat and risk assessment, digital landscape assessment, investigation plan"
     },
     {
       "id": "find",
       "name": "Find",
-      "line": "Search deliberately, so you can defend what you found and what you didn't."
+      "line": "Search deliberately, so you can defend what you found and what you didn't.",
+      "protocol": "Online inquiries and preliminary assessment"
     },
     {
       "id": "preserve",
       "name": "Preserve",
-      "line": "Archive and log sources before they disappear."
+      "line": "Archive and log sources before they disappear.",
+      "protocol": "Collection and preservation"
     },
     {
       "id": "verify",
       "name": "Verify",
-      "line": "Test the connection between a piece of content and the claim made about it."
+      "line": "Test the connection between a piece of content and the claim made about it.",
+      "protocol": "Verification"
     },
     {
       "id": "analyze",
       "name": "Analyze",
-      "line": "Make sense of large collections of documents, images, video, audio and networks."
+      "line": "Make sense of large collections of documents, images, video, audio and networks.",
+      "protocol": "Investigative analysis"
     },
     {
       "id": "protect",
       "name": "Protect",
-      "line": "Reduce exposure to distressing material and keep sensitive files off third-party servers."
+      "line": "Reduce exposure to distressing material and keep sensitive files off third-party servers.",
+      "protocol": "Security: digital, physical and psychosocial"
     }
   ],
   "worksheets": [
@@ -478,6 +484,29 @@
       "summary": "Peer-to-peer file transfer between devices, with no server in the middle.",
       "launch": "hrcshare/",
       "image": "images/tools/hrcshare.jpg"
+    }
+  ],
+  "readings": [
+    {
+      "title": "Berkeley Protocol on Digital Open Source Investigations",
+      "by": "Human Rights Center, UC Berkeley, and the UN Office of the High Commissioner for Human Rights",
+      "year": 2020,
+      "url": "https://humanrights.berkeley.edu/publications/berkeley-protocol-on-digital-open-source-investigations/",
+      "note": "The international standard this kit puts into practice. Available in English, Arabic, French, Mandarin, Russian and Spanish."
+    },
+    {
+      "title": "Online Investigations Toolkit",
+      "by": "Bellingcat and the open source community",
+      "year": null,
+      "url": "https://bellingcat.gitbook.io/toolkit",
+      "note": "A catalogue of investigation tools, each described by people who use it."
+    },
+    {
+      "title": "Guides and case studies",
+      "by": "Bellingcat",
+      "year": null,
+      "url": "https://www.bellingcat.com/category/resources/",
+      "note": "How-to guides and worked examples of open source research."
     }
   ]
 }
