@@ -23,7 +23,7 @@
   <script src="assets/vendor/suncalc/suncalc.js"></script>
 
   <link rel="stylesheet" href="../shared/toolkit.css"/>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261129.3"/>
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261129.7"/>
 
   <script src="assets/js/icons.js?v=20261129.1"></script>
 </head>
@@ -34,8 +34,13 @@
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/></svg>
         <b>Investigations Lab</b><span>Geolocator</span>
       </a>
+      <button class="btn sm ghost panel-toggle" id="panelToggle" type="button" aria-controls="sidebar" aria-expanded="true" onclick="toggleSidePanel()" title="Hide the side panel">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 2.5v13" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span class="sr">Side panel</span>
+      </button>
       <nav class="seg modes" aria-label="Map mode">
-        <button type="button" class="on" id="placesMode" onclick="setMapMode('places')" aria-pressed="true">Places</button>
+        <button type="button" class="on" id="mapModeBtn" onclick="setMapMode('map')" aria-pressed="true">Map</button>
+        <button type="button" id="placesMode" onclick="setMapMode('places')" aria-pressed="false">Places</button>
         <button type="button" id="groundMode" onclick="setMapMode('ground')" aria-pressed="false">Street level</button>
         <button type="button" id="drawMode" onclick="setMapMode('draw')" aria-pressed="false">Draw</button>
         <button type="button" id="sunMode" onclick="setMapMode('sun')" aria-pressed="false">Sun</button>
@@ -51,18 +56,21 @@
 
     <div class="work">
       <aside class="side" id="sidebar" aria-label="Mode controls">
-        <section class="firstrun" id="firstRun" hidden>
+        <section class="mode-panel" id="mapControls">
           <h2>Where was this taken?</h2>
-          <p>This workbench puts a map next to your photo so you can test a location against what the ground really looks like. Your photos and drawings stay in this browser and are kept only if you save a project file. The map does contact public servers, which are listed under Help.</p>
+          <p class="hint">Add the photo you want to locate on the right, then search for the area you suspect and switch the map to satellite with the buttons under the search box. When a place looks promising, test it with one of these tools.</p>
           <ol class="tasks">
-            <li><button type="button" class="lnk" onclick="startTask('places')">Find what is around a point</button><span class="hint">Click a candidate spot and see every shop, mosque, school or tower OpenStreetMap knows within a radius.</span></li>
-            <li><button type="button" class="lnk" onclick="startTask('ground')">Compare your photo with street-level pictures</button><span class="hint">Add your photo on the right, then click the map to see open street-level photos taken nearby.</span></li>
-            <li><button type="button" class="lnk" onclick="startTask('sun')">Check the time from a shadow</button><span class="hint">Set the place and date, then enter the direction a shadow points to get the times that fit.</span></li>
+            <li><button type="button" class="lnk" onclick="startTask('places')">Places</button><span class="hint">Lists every shop, mosque, school or tower that OpenStreetMap knows around a point you click.</span></li>
+            <li><button type="button" class="lnk" onclick="startTask('ground')">Street level</button><span class="hint">Shows open street-level photos taken near a point, to compare with yours.</span></li>
+            <li><button type="button" class="lnk" onclick="startTask('sun')">Sun</button><span class="hint">Works out the times of day when a shadow would point the way it does in your photo.</span></li>
+            <li><button type="button" class="lnk" onclick="startTask('los')">Line of sight</button><span class="hint">Checks whether the terrain between the camera and what it shows would hide the view.</span></li>
+            <li><button type="button" class="lnk" onclick="startTask('angles')">Road angles</button><span class="hint">Finds junctions where roads meet at the angle you see in the photo.</span></li>
+            <li><button type="button" class="lnk" onclick="startTask('draw')">Draw</button><span class="hint">Marks areas, sight lines and notes on the map, using the same tools as on the photo.</span></li>
           </ol>
-          <button type="button" class="lnk" onclick="dismissFirstRun()">Hide this introduction</button>
+          <p class="hint">Your photos and drawings stay in this browser and are kept only if you save a project. The map fetches tiles and search results from public servers, which Help lists. You can hide this panel with the button at the top left to give the map more room.</p>
         </section>
 
-        <section class="mode-panel" id="placesControls">
+        <section class="mode-panel" id="placesControls" hidden>
           <h2>Find what is around a point</h2>
           <p class="hint">Click the map. The tool asks OpenStreetMap, through the public Overpass service, for everything tagged within the radius and lists it below.</p>
           <label class="fld" for="radiusSlider"><span>Radius <span class="val"><span id="radiusLabel">500</span> m</span></span>
@@ -228,22 +236,12 @@
           </details>
         </section>
 
-        <p id="status" class="status" role="status" aria-live="polite">Click the map to search around a point.</p>
-
-        <details class="fsec">
-          <summary class="fsec-h">Map background</summary>
-          <div class="seg">
-            <button type="button" class="on" id="layerStreet" onclick="setMapLayer('street')">Street map</button>
-            <button type="button" id="layerSatellite" onclick="setMapLayer('satellite')">Satellite</button>
-            <button type="button" id="layerGoogle" onclick="setMapLayer('google')">Google satellite</button>
-          </div>
-          <p class="hint">The street map comes from OpenStreetMap. Satellite imagery comes from Esri World Imagery, with place labels from CARTO, and its capture date varies by area. Google satellite is often sharper or more recent; it loads from Google's servers, so Google sees the area you are looking at, and because it is not an official Google service it may stop working without notice.</p>
-        </details>
       </aside>
 
       <div class="content-container">
         <div class="map-panel">
           <div id="map"></div>
+          <p id="status" class="map-status" role="status" aria-live="polite"></p>
           <canvas id="mapCanvas"></canvas>
           <!-- Host for the map drawing overlay. Kept as a sibling of #map so Leaflet never removes it. -->
           <div id="mapOverlayHost"></div>
@@ -298,22 +296,22 @@
 
           <div class="toolbar" role="toolbar" aria-label="Drawing tools">
             <div class="seg tools">
-              <button class="tool-btn" type="button" data-tool="pan" onclick="selectTool('pan')" title="Move the view and select layers">Pan</button>
-              <button class="tool-btn" type="button" data-tool="rect" onclick="selectTool('rect')">Rectangle</button>
-              <button class="tool-btn" type="button" data-tool="circle" onclick="selectTool('circle')">Circle</button>
-              <button class="tool-btn" type="button" data-tool="ellipse" onclick="selectTool('ellipse')">Ellipse</button>
-              <button class="tool-btn" type="button" data-tool="line" onclick="selectTool('line')">Line</button>
-              <button class="tool-btn" type="button" data-tool="arrow" onclick="selectTool('arrow')">Arrow</button>
-              <button class="tool-btn" type="button" data-tool="polygon" onclick="selectTool('polygon')" title="Double-click to finish">Polygon</button>
-              <button class="tool-btn" type="button" data-tool="freehand" onclick="selectTool('freehand')">Freehand</button>
-              <button class="tool-btn" type="button" data-tool="note" onclick="selectTool('note')">Note</button>
+              <button class="tool-btn" type="button" data-tool="pan" onclick="selectTool('pan')" title="Move the view and select or move what is drawn" aria-label="Pan and select"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v14M2 9h14M9 2 7 4m2-2 2 2M9 16l-2-2m2 2 2-2M2 9l2-2M2 9l2 2m12-2-2-2m2 2-2 2"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="rect" onclick="selectTool('rect')" title="Rectangle" aria-label="Rectangle"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="12" height="9" rx="0.5"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="circle" onclick="selectTool('circle')" title="Circle" aria-label="Circle"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="ellipse" onclick="selectTool('ellipse')" title="Ellipse" aria-label="Ellipse"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="9" rx="7" ry="4.5"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="line" onclick="selectTool('line')" title="Line" aria-label="Line"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15 15 3"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="arrow" onclick="selectTool('arrow')" title="Arrow" aria-label="Arrow"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15 15 3m0 0H9m6 0v6"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="polygon" onclick="selectTool('polygon')" title="Polygon: click each corner, double-click to finish" aria-label="Polygon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5 15.5 7 13 15H5L2.5 7z"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="freehand" onclick="selectTool('freehand')" title="Freehand" aria-label="Freehand"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12c2-5 4-6 5-3s2.5 4 4 1 2-5 4-4"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="note" onclick="selectTool('note')" title="Note: click to place a text note" aria-label="Note"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3h11v8l-4 4h-7z"/><path d="M10.5 15v-4h4"/></svg></button>
             </div>
+            <span class="draw-target" id="drawTarget" aria-live="polite">Draws on the photo</span>
             <div class="tb-group">
               <input type="color" id="colorPicker" value="#FF4444" onchange="selectColor(this.value)" aria-label="Drawing colour"/>
               <button class="btn sm" type="button" onclick="undoLast()">Undo</button>
               <button class="btn sm" type="button" onclick="redoLast()">Redo</button>
               <button class="btn sm" type="button" onclick="clearAll()">Clear drawings</button>
-              <button class="btn sm" type="button" onclick="document.getElementById('imageUpload').click()">Add photos</button>
             </div>
             <details class="tb-more">
               <summary class="lnk">More options</summary>
@@ -338,6 +336,7 @@
 
           <details class="layers-panel" id="layersPanel" open>
             <summary class="lnk">Layers</summary>
+            <button class="btn sm layers-add" type="button" onclick="document.getElementById('imageUpload').click()">Add photos</button>
             <div class="layers-list" id="layersList">
               <p class="no-layers hint">Photos and drawings will be listed here.</p>
             </div>
@@ -354,7 +353,7 @@
     </div>
 
     <h3>What it is for</h3>
-    <p>The geolocator helps you test whether a photo or video frame was taken where someone claims. The map sits on the left and your photo on the right, and the modes in the top bar each answer one question about the place. It suggests places to check; it never proves a location by itself.</p>
+    <p>The geolocator helps you test whether a photo or video frame was taken where someone claims. The map sits on the left and your photo on the right. Start in the Map mode: add your photo, search for the area with the box at the top left of the map, and switch to satellite imagery with the buttons under it. The other modes in the top bar each answer one question about the place, and their settings and results open in the side panel, which the button next to the logo hides and shows again. It suggests places to check; it never proves a location by itself.</p>
 
     <h3>What this page contacts</h3>
     <p>Your photos, drawings and notes stay in this browser. They leave it only when you save a project file, and that file goes wherever you put it. The map itself has to fetch data, and each request tells the server which area you are looking at:</p>
@@ -372,13 +371,13 @@
     <h3>The modes</h3>
     <p><b>Places</b> lists every feature OpenStreetMap has tagged around a point. It is only as complete as the local mapping, which is thin in many places investigators care about.</p>
     <p><b>Street level</b> shows open Panoramax photos near a point and gives a link to open the same point in Google Maps.</p>
-    <p><b>Draw</b> lets the drawing tools work on the map, so you can mark sight lines, areas and notes over the terrain.</p>
+    <p><b>Draw</b> lets the drawing tools under the photo work on the map as well, so you can mark sight lines, areas and notes over the terrain. Each tool draws wherever you use it, on the map or on the photo. On the map, rectangles, polygons, circles and lines are placed with clicks, and the buttons at the top right of the map move and reshape them.</p>
     <p><b>Sun</b> computes where the sun was for a place, date and time, and works backwards from a shadow bearing to the times that fit. The time zone offset is a guess from longitude until you correct it.</p>
     <p><b>Line of sight</b> gives the distance and bearing between two points, draws the terrain profile between them, says whether the bare terrain blocks the view at the eye height you set, and opens a 3D view with terrain and buildings. The elevation model is coarse, so treat the verdict as a first check.</p>
     <p><b>Road angles</b> finds junctions where roads meet at a chosen angle inside an area you draw. Bends inside one road can show up as false matches.</p>
 
     <h3>Working with the photo</h3>
-    <p>Add photos with the button or by dropping them on the right-hand panel. Each new photo is scaled to fit the panel. Scroll to zoom, hold Shift and scroll or use the Pan tool to move, and double-click to reset the view. The Layers list sets the opacity, scale and rotation of each photo, which is useful for laying a protractor or one photo over another. Clear drawings and removing a photo both ask first, because neither can be undone.</p>
+    <p>Add photos with the button or by dropping them on the right-hand panel. Each new photo is scaled to fit the panel. Scroll to zoom, hold Shift and scroll or use the Pan tool to move, and double-click to reset the view. Select a photo in the Layers list, or click it on the canvas, to set its opacity, scale and rotation, which is useful for laying a protractor or one photo over another. Clear drawings and removing a photo both ask first, because neither can be undone.</p>
 
     <h3>Saving</h3>
     <p>Save project writes one file with your photos, drawings, notes and map position. Open project restores it. Before opening another project, the tool downloads a backup of the current one.</p>
@@ -398,18 +397,18 @@
 
   <script src="assets/js/ui-feedback.js?v=20261129.1"></script>
   <script src="assets/js/asset-loader.js?v=20261129.2"></script>
-  <script src="assets/js/map-setup.js?v=20261129.3"></script>
+  <script src="assets/js/map-setup.js?v=20261129.6"></script>
   <script src="assets/js/grid-overlay.js?v=20261129.1"></script>
   <script src="assets/js/angles-mode.js?v=20261129.1"></script>
-  <script src="assets/js/places-mode.js?v=20261129.2"></script>
+  <script src="assets/js/places-mode.js?v=20261129.6"></script>
   <script src="assets/js/resizer.js?v=20261129.1"></script>
-  <script src="assets/js/image-layers.js?v=20261129.3"></script>
+  <script src="assets/js/image-layers.js?v=20261129.6"></script>
   <script src="assets/js/sticky-notes.js?v=20261129.1"></script>
-  <script src="assets/js/drawing-tools.js?v=20261129.3"></script>
+  <script src="assets/js/drawing-tools.js?v=20261129.6"></script>
   <script src="assets/js/image-zoom-pan.js?v=20261129.3"></script>
   <script src="assets/js/line-of-sight.js?v=20261129.2"></script>
-  <script src="assets/js/street-view.js?v=20261129.2"></script>
+  <script src="assets/js/street-view.js?v=20261129.6"></script>
   <script src="assets/js/sun-position.js?v=20261129.1"></script>
-  <script src="assets/js/project-state.js?v=20261129.3"></script>
+  <script src="assets/js/project-state.js?v=20261129.6"></script>
 </body>
 </html>

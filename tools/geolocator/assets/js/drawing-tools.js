@@ -29,6 +29,13 @@ function hexToRgba(hex, opacity) {
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 }
 
+// The label next to the drawing tools says where they draw: only on the photo, except in
+// Draw mode, where the map takes drawings too.
+function updateDrawTarget() {
+  const label = document.getElementById('drawTarget');
+  if (label) label.textContent = mapMode === 'draw' ? 'Draws on the map and the photo' : 'Draws on the photo';
+}
+
 class KonvaPanel {
   constructor(key, container, router, options = {}) {
     this.key = key;

@@ -361,7 +361,7 @@
     });
     if (project.map?.center != null && (!Array.isArray(project.map.center) || project.map.center.length !== 2 || !finite(project.map.center[0], 90) || !finite(project.map.center[1], 540))) throw new Error('The project has an invalid map center.');
     if (project.map?.zoom != null && (!finite(project.map.zoom, 30) || project.map.zoom < 0)) throw new Error('The project has an invalid map zoom.');
-    if (project.map?.mode != null && !['places', 'ground', 'draw', 'sun', 'los', 'angles'].includes(project.map.mode)) throw new Error('The project has an invalid map mode.');
+    if (project.map?.mode != null && !['map', 'places', 'ground', 'draw', 'sun', 'los', 'angles'].includes(project.map.mode)) throw new Error('The project has an invalid map mode.');
     if (project.imageViewport != null && (!finite(project.imageViewport.zoom, 10) || project.imageViewport.zoom <= 0 || !finite(project.imageViewport.panX) || !finite(project.imageViewport.panY))) throw new Error('The project has an invalid image viewport.');
     return project;
   }

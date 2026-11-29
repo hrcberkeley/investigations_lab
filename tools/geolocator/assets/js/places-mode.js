@@ -208,7 +208,8 @@ function updateFilterCount() {
   if (countSpan) countSpan.textContent = `${activeFilters.size} of the ${allOsmCategories.length}`;
 }
 
-let mapMode = 'places';
+// 'map' is the neutral start: clicking the map only moves it, so nothing is queried by accident.
+let mapMode = 'map';
 let currentView = '2d';
 const mapCanvas = document.getElementById('mapCanvas');
 
@@ -351,6 +352,7 @@ function restoreModeResources(mode) {
 }
 
 const MAP_MODES = {
+  map: { button: 'mapModeBtn', panel: 'mapControls', status: '' },
   places: { button: 'placesMode', panel: 'placesControls', status: 'Click the map to search around a point.' },
   ground: { button: 'groundMode', panel: 'groundControls', status: 'Click the map to look for street-level photos.' },
   draw: { button: 'drawMode', panel: 'drawControls', status: 'Pick a tool under the photo, then draw on the map.' },
@@ -358,6 +360,30 @@ const MAP_MODES = {
   los: { button: 'losMode', panel: 'losControls', status: '' },
   angles: { button: 'anglesMode', panel: 'anglesControls', status: 'Draw an area with the polygon button on the map.' }
 };
+
+const PANEL_MODES = ['places', 'ground', 'sun', 'los', 'angles'];
+const SIDE_PANEL_KEY = 'geolocator_sidePanelHidden';
+
+// Hide or show the side panel. The map and the photo panel take the space, so their
+// canvases are resized once the layout has changed.
+function setSidePanel(open) {
+  const work = document.querySelector('.work');
+  if (work.classList.contains('side-collapsed') === !open) return;
+  work.classList.toggle('side-collapsed', !open);
+  const toggle = document.getElementById('panelToggle');
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.title = open ? 'Hide the side panel' : 'Show the side panel';
+  try { localStorage.setItem(SIDE_PANEL_KEY, open ? '0' : '1'); } catch (e) { /* storage blocked: the choice lasts this visit */ }
+  map.invalidateSize();
+  window.dispatchEvent(new Event('resize'));
+}
+
+function toggleSidePanel() {
+  setSidePanel(document.querySelector('.work').classList.contains('side-collapsed'));
+}
+
+document.body.dataset.mode = mapMode;
+try { if (localStorage.getItem(SIDE_PANEL_KEY) === '1') setSidePanel(false); } catch (e) { /* storage blocked */ }
 
 function setMapMode(mode) {
   if (mode === mapMode || !MAP_MODES[mode]) return;
@@ -372,6 +398,9 @@ function setMapMode(mode) {
     document.getElementById(def.panel).hidden = key !== mode;
   });
   document.getElementById('status').textContent = MAP_MODES[mode].status;
+  document.body.dataset.mode = mode;
+  // Tools whose settings and results live in the side panel bring it back; Map and Draw leave it as it is.
+  if (PANEL_MODES.includes(mode)) setSidePanel(true);
 
   map.dragging.enable();
   const view3DCanvas = document.getElementById('view3DCanvas');
@@ -389,6 +418,7 @@ function setMapMode(mode) {
 
   restoreModeResources(mode);
   syncDrawingPanel();
+  if (typeof updateDrawTarget === 'function') updateDrawTarget();
 }
 
 function toggleMapView() {

@@ -1,18 +1,25 @@
 # Geolocator
 
 Geolocator is a map and photo workbench for checking where an image was taken. The map
-sits on the left and the photo on the right, and six modes in the top bar each answer one
+sits on the left and the photo on the right, and six tools in the top bar each answer one
 question about a candidate place. It is part of the HRI Lab toolkit and is a static page:
 no backend, no build step, no framework.
 
 ## What it does
+
+The page opens in the **Map** mode, where clicking the map only moves it and the side panel
+introduces the tools. Place search sits at the top left of the map, with the background
+switch (street map, Esri satellite, Google satellite) under it. The side panel can
+be hidden with the button next to the logo; it opens again by itself when a tool needs its
+settings or results.
 
 - **Places** lists every feature OpenStreetMap has tagged within a radius of a point, by
   kind, through the public Overpass API.
 - **Street level** lists open Panoramax photos taken within about 150 m of a point, shows
   them over the map, and links to the same point in Google Maps Street View. Mapillary is
   searched too if you enter your own client token under More options.
-- **Draw** lets the drawing toolbar work on the map as well as on the photo.
+- **Draw** lets the drawing toolbar work on the map as well as on the photo; a label next to
+  the tools says where they draw.
 - **Sun** computes the sun's bearing and height for a place, date and local time with
   SunCalc, draws the sun and shadow directions on the map, and lists the times on a date
   (or across a year) when shadows point along a measured bearing. A rough sun height can be

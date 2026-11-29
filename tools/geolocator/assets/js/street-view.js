@@ -183,13 +183,7 @@ document.getElementById('helpOverlay').addEventListener('click', (event) => {
   if (event.target === event.currentTarget) hideHelp();
 });
 
-function dismissFirstRun() {
-  document.getElementById('firstRun').hidden = true;
-  try { localStorage.setItem('geolocator_seenIntro', '1'); } catch (e) { /* storage blocked: show it again next time */ }
-}
-
 function startTask(mode) {
-  dismissFirstRun();
   setMapMode(mode);
   if (mode === 'ground' && !imageLayers.length) document.getElementById('imageUpload').click();
 }
@@ -206,10 +200,6 @@ document.addEventListener('DOMContentLoaded', () => {
     else localStorage.removeItem(MAPILLARY_TOKEN_STORAGE);
   });
 
-  let seen = false;
-  try { seen = localStorage.getItem('geolocator_seenIntro') === '1'; } catch (e) { seen = false; }
-  document.getElementById('firstRun').hidden = seen;
-
   initFilters();
   setTimeout(() => {
     map.invalidateSize();
@@ -221,5 +211,4 @@ window.handleGroundClick = handleGroundClick;
 window.closePhotoView = closePhotoView;
 window.showHelp = showHelp;
 window.hideHelp = hideHelp;
-window.dismissFirstRun = dismissFirstRun;
 window.startTask = startTask;

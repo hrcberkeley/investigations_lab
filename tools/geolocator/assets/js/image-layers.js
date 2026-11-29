@@ -802,13 +802,18 @@ function updateLayersList() {
       ctx.drawImage(layer.image, (40 - w) / 2, (40 - h) / 2, w, h);
     }
 
+    // Every row offers Hide and Remove; the adjustments appear only on the selected photo,
+    // so the list stays short and the photo above it keeps its size.
+    const selected = selectedLayerId === layer.id;
     div.innerHTML = `
       <img class="layer-preview" src="${canvas.toDataURL()}" alt=""/>
       <div class="layer-info">
         <div class="layer-name" title="${escapeLayerHtml(layer.name)}">${escapeLayerHtml(layer.name)}</div>
+        ${selected ? '' : '<div class="layer-meta">Select to adjust opacity, size and rotation</div>'}
       </div>
       <button class="layer-btn" type="button" onclick="toggleLayerVisibility(${layer.id}, event)">${layer.visible ? 'Hide' : 'Show'}</button>
-      <div class="layer-controls">
+      <button class="layer-btn" type="button" onclick="removeLayer(${layer.id}, event)" aria-label="Remove ${escapeLayerHtml(layer.name)}">Remove</button>
+      ${selected ? `<div class="layer-controls">
         <div class="layer-control-row">
           <span class="control-label">Opacity</span>
           <input type="range" min="0" max="100" value="${layer.opacity * 100}"
@@ -836,9 +841,8 @@ function updateLayersList() {
         <div class="layer-control-row">
           <button class="layer-btn" type="button" onclick="moveLayerUp(${layer.id}, event)">Move up</button>
           <button class="layer-btn" type="button" onclick="moveLayerDown(${layer.id}, event)">Move down</button>
-          <button class="layer-btn" type="button" onclick="removeLayer(${layer.id}, event)">Remove</button>
         </div>
-      </div>
+      </div>` : ''}
     `;
 
     list.appendChild(div);

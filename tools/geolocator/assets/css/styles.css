@@ -4,6 +4,11 @@
 .bar a.brand{text-decoration:none}
 .bar .modes{overflow-x:auto;max-width:100%;flex:0 1 auto}
 .work{flex:1;min-height:0;display:grid;grid-template-columns:296px minmax(0,1fr)}
+/* Hidden side panel: the map and the photo take its column. */
+.work.side-collapsed{grid-template-columns:minmax(0,1fr)}
+.work.side-collapsed>.side{display:none}
+.panel-toggle{display:inline-flex;align-items:center;padding:0 6px}
+.panel-toggle[aria-expanded=false]{color:var(--muted)}
 .content-container{display:flex;min-width:0;min-height:0;overflow:hidden;position:relative}
 
 /* Sidebar */
@@ -25,17 +30,15 @@ fieldset.plain legend{font-size:13px;font-weight:600;color:var(--muted);padding:
 .hwy-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
 .headline{font-size:14px}
 .headline b{font-size:20px}
-.status{margin:0;padding:8px 10px;border-radius:6px;background:var(--surface-2);font-size:13.5px;color:var(--ink-2)}
-.status:empty{display:none}
+.map-status{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:1000;margin:0;padding:6px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line-2);font-size:13px;color:var(--ink-2);width:max-content;max-width:min(86%,460px);text-align:center;pointer-events:none}
+.map-status:empty{display:none}
 .readouts{display:grid;gap:2px;font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .warnings{margin:0;padding-left:18px;font-size:13px;color:var(--warn)}
 .warnings:empty{display:none}
 .side .note{margin:0}
 
-/* First-run */
-.firstrun{border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;background:var(--surface)}
-.firstrun h2{font-size:22px}
-.firstrun p{margin:0;font-size:13.5px;color:var(--ink-2)}
+/* Map mode: the introduction and the list of tools */
+#mapControls p{margin:0}
 .tasks{margin:0;padding-left:20px;display:grid;gap:8px}
 .tasks .lnk{font-weight:650;color:var(--ink)}
 .tasks .hint{display:block}
@@ -96,6 +99,11 @@ fieldset.plain legend{font-size:13px;font-weight:600;color:var(--muted);padding:
 .view-info-bar{display:none;position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:1100;padding:4px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font:13px var(--mono)}
 .view-info-bar.visible{display:block}
 .leaflet-control-geocoder{border:1px solid var(--line-2)!important;box-shadow:none!important}
+.leaflet-control-geocoder-form input{width:min(240px,40vw);font:inherit;font-size:13.5px}
+/* Map background switch, under the place search */
+.leaflet-control.basemap{background:var(--surface);border-color:var(--line-2)}
+/* Geoman's buttons only matter where shapes are drawn on the map. */
+body:not([data-mode=draw]):not([data-mode=angles]) .leaflet-pm-toolbar{display:none}
 .leaflet-popup-content{min-width:220px;font-family:var(--sans);font-size:13px}
 .popup-title{font-weight:700;font-size:14px}
 .popup-category{color:var(--muted);font-family:var(--mono);font-size:12px;margin:2px 0 6px}
@@ -143,6 +151,8 @@ body.resizing .resizer{pointer-events:auto!important}
 /* Toolbar */
 .toolbar{flex:none;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);min-width:0}
 .toolbar .seg.tools{flex-wrap:wrap;max-width:100%}
+.toolbar .seg.tools .tool-btn{display:inline-flex;align-items:center;padding:0 7px}
+.draw-target{font-size:12.5px;color:var(--muted)}
 .toolbar .seg button.active,.toolbar .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line-2),0 1px 2px rgba(0,0,0,.08)}
 .tb-group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tb-more{flex-basis:100%}
@@ -156,7 +166,11 @@ body.resizing .resizer{pointer-events:auto!important}
 .style-toggle.active{background:var(--surface-2);border-color:var(--ink)}
 
 /* Layers */
-.layers-panel{flex:none;max-height:32%;overflow:auto;border-top:1px solid var(--line);padding:6px 10px 10px}
+.layers-panel{flex:none;max-height:32%;overflow:auto;border-top:1px solid var(--line);padding:6px 10px 10px;position:relative}
+/* Once there is something to list, the list keeps one height, so selecting a photo or adding a
+   drawing never pushes the toolbar or shrinks the photo; longer lists scroll inside it. */
+.layers-panel[open]:has(.layer-item){height:32%}
+.layers-add{position:absolute;top:4px;right:10px}
 .layers-panel>summary{list-style:none;display:block;width:max-content;font-weight:650}
 .layers-panel>summary::-webkit-details-marker{display:none}
 .layers-list{display:grid;gap:6px;margin-top:6px}
@@ -205,6 +219,10 @@ dialog::backdrop{background:rgba(8,17,31,.45)}
 .toast__close{width:24px;height:24px;border:0;background:none;cursor:pointer;font-size:16px;color:var(--muted)}
 .toast--leaving{opacity:0;transition:opacity .18s}
 
+@media (max-width:1100px){
+  .bar .brand b{display:none}
+  .bar .modes button{padding:0 7px}
+}
 @media (max-width:1000px){
   .work{grid-template-columns:260px minmax(0,1fr)}
 }

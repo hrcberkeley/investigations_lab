@@ -2,7 +2,8 @@
 const map = L.map('map', {
   center: [19.4326, -99.1332],
   zoom: 13,
-  zoomControl: true,
+  // Added below, after the place search, so the search box sits at the top.
+  zoomControl: false,
   scrollWheelZoom: true,
   doubleClickZoom: true,
   boxZoom: true,
@@ -19,7 +20,7 @@ const map = L.map('map', {
   touchRotate: true
 });
 
-// Add Geoman drawing controls
+// Geoman drawing controls. CSS shows them only in the Draw and Road angles modes.
 map.pm.addControls({
   position: 'topright',
   drawCircle: false,
@@ -105,7 +106,8 @@ const geocoder = L.Control.geocoder({
   // Nominatim, with results rendered as plain text rather than the library's HTML template.
   geocoder: L.Control.Geocoder.nominatim({ htmlTemplate: null }),
   defaultMarkGeocode: false,
-  position: 'topright',
+  position: 'topleft',
+  collapsed: false,
   placeholder: 'Search for a place',
   errorMessage: 'Nominatim found nothing with that name.'
 }).on('markgeocode', function(e) {
@@ -115,6 +117,31 @@ const geocoder = L.Control.geocoder({
   label.textContent = e.geocode.name;
   L.marker(latlng, { icon: LeafletIconAssets.createIcon('red') }).addTo(map).bindPopup(label).openPopup();
 }).addTo(map);
+// Map background, under the place search at the top left. setMapLayer (below) switches it.
+L.Control.Basemap = L.Control.extend({
+  onAdd() {
+    const container = L.DomUtil.create('div', 'leaflet-control basemap seg');
+    container.setAttribute('role', 'group');
+    container.setAttribute('aria-label', 'Map background');
+    [
+      ['layerStreet', 'street', 'Street map', 'OpenStreetMap'],
+      ['layerSatellite', 'satellite', 'Satellite', 'Esri World Imagery, with labels from CARTO. The capture date varies by area.'],
+      ['layerGoogle', 'google', 'Google', 'Google satellite, often sharper or more recent. Google sees the area you view, and this unofficial source may stop working without notice.']
+    ].forEach(([id, key, label, title]) => {
+      const button = L.DomUtil.create('button', key === 'street' ? 'on' : '', container);
+      button.type = 'button';
+      button.id = id;
+      button.textContent = label;
+      button.title = title;
+      button.setAttribute('aria-pressed', String(key === 'street'));
+      L.DomEvent.on(button, 'click', (e) => { L.DomEvent.stop(e); setMapLayer(key); });
+    });
+    L.DomEvent.disableClickPropagation(container);
+    return container;
+  }
+});
+new L.Control.Basemap({ position: 'topleft' }).addTo(map);
+L.control.zoom({ position: 'topleft' }).addTo(map);
 
 function setMapLayer(layer) {
   // L2: guard each removal — removeLayer on a non-member is a no-op in Leaflet
@@ -135,9 +162,11 @@ function setMapLayer(layer) {
   
   currentLayer = layer;
   
-  document.getElementById('layerStreet').classList.toggle('on', layer === 'street');
-  document.getElementById('layerSatellite').classList.toggle('on', layer === 'satellite');
-  document.getElementById('layerGoogle').classList.toggle('on', layer === 'google');
+  [['layerStreet', 'street'], ['layerSatellite', 'satellite'], ['layerGoogle', 'google']].forEach(([id, key]) => {
+    const button = document.getElementById(id);
+    button.classList.toggle('on', layer === key);
+    button.setAttribute('aria-pressed', String(layer === key));
+  });
   applyElevationOverlayStyles();
 }
 
