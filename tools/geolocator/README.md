@@ -15,9 +15,12 @@ settings or results.
 
 - **Places** lists every feature OpenStreetMap has tagged within a radius of a point, by
   kind, through the public Overpass API.
-- **Street level** lists open Panoramax photos taken within about 150 m of a point, shows
-  them over the map, and links to the same point in Google Maps Street View. Mapillary is
-  searched too if you enter your own client token under More options.
+- **Street level** opens Google Street View at the point you click, inside the map panel,
+  through the Google Maps Embed API with your own key (kept in the browser; Google does not
+  charge for this API). Without a key it links to the same point in Google Maps. It also
+  lists open Panoramax photos taken within about 150 m, asking api.panoramax.xyz,
+  panoramax.openstreetmap.fr and panoramax.ign.fr together. Mapillary is searched too if you
+  enter your own client token under More options.
 - **Draw** lets the drawing toolbar work on the map as well as on the photo; a label next to
   the tools says where they draw.
 - **Sun** computes the sun's bearing and height for a place, date and local time with
@@ -47,7 +50,8 @@ The map does fetch data, and each request reveals the area being viewed:
 | `mt0`–`mt3.google.com` (Google) | Google satellite imagery, only when you choose that background. This is Google's unofficial tile endpoint rather than the Maps API, so it may stop working without notice |
 | `nominatim.openstreetmap.org` | The place search box |
 | `overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems` | Places and Road angles, tried in that order, each with its own 20 s limit |
-| `api.panoramax.xyz` and the Panoramax instance holding each photo | Street level |
+| `api.panoramax.xyz`, `panoramax.openstreetmap.fr`, `panoramax.ign.fr` and the Panoramax instance holding each photo | Street level |
+| `www.google.com` (Maps Embed API) | Street View in the map panel, only with your key and only when you open it |
 | `tiles.mapterhorn.com` | Elevation tiles for the Line of sight profile and 3D view |
 | `tiles.openfreemap.org` | Building shapes and heights in the 3D view |
 | `graph.mapillary.com` | Only with your Mapillary token |

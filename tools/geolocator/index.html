@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems https://api.panoramax.xyz https://graph.mapillary.com https://tiles.mapterhorn.com https://tiles.openfreemap.org https://tile.openstreetmap.org https://server.arcgisonline.com https://*.basemaps.cartocdn.com https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"/>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems https://api.panoramax.xyz https://panoramax.openstreetmap.fr https://panoramax.ign.fr https://graph.mapillary.com https://tiles.mapterhorn.com https://tiles.openfreemap.org https://tile.openstreetmap.org https://server.arcgisonline.com https://*.basemaps.cartocdn.com https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'"/>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='6.5' fill='none' stroke='%23003262' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='2' fill='%23003262'/%3E%3C/svg%3E"/>
   <title>Geolocator | Investigations Lab</title>
 <script src="../shared/kit-context.js" data-tool="geolocator" defer></script>
@@ -24,7 +24,7 @@
   <script src="assets/vendor/suncalc/suncalc.js"></script>
 
   <link rel="stylesheet" href="../shared/toolkit.css"/>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261129.7"/>
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261129.8"/>
 
   <script src="assets/js/icons.js?v=20261129.1"></script>
 </head>
@@ -35,9 +35,9 @@
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/></svg>
         <b>Investigations Lab</b><span>Geolocator</span>
       </a>
-      <button class="btn sm ghost panel-toggle" id="panelToggle" type="button" aria-controls="sidebar" aria-expanded="true" onclick="toggleSidePanel()" title="Hide the side panel">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 2.5v13" stroke="currentColor" stroke-width="1.5"/></svg>
-        <span class="sr">Side panel</span>
+      <button class="btn sm panel-toggle" id="panelToggle" type="button" aria-controls="sidebar" aria-expanded="true" onclick="toggleSidePanel()">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path id="panelToggleIcon" d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span id="panelToggleLabel">Hide panel</span>
       </button>
       <nav class="seg modes" aria-label="Map mode">
         <button type="button" class="on" id="mapModeBtn" onclick="setMapMode('map')" aria-pressed="true">Map</button>
@@ -94,12 +94,20 @@
         </section>
 
         <section class="mode-panel" id="groundControls" hidden>
-          <h2>See street-level photos nearby</h2>
-          <p class="hint">Click the map. The tool lists photos from Panoramax, an open and free collection, taken within about 150 metres of the point. Coverage is good in parts of Europe and patchy elsewhere.</p>
+          <h2>Street level</h2>
+          <p class="hint">Click the map where you want to stand. Google Street View opens in the map panel, facing north; drag the view to look around, and use Back to the map to choose another point. Open street-level photos from Panoramax taken nearby are listed below.</p>
+          <div class="sv-actions" id="groundLinks" hidden>
+            <button class="btn pri" type="button" id="streetViewOpen" onclick="showStreetView()">Show Street View here</button>
+            <a class="lnk" id="googleMapsLink" href="#" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+          </div>
+          <details class="fsec" id="streetViewKeyBox">
+            <summary class="fsec-h">Google Street View key</summary>
+            <p class="hint">Google shows Street View inside other pages only with a Maps Embed API key. Create one in a Google Cloud project, enable the Maps Embed API (Google does not charge for it), and paste it here. It is kept only in this browser. Without a key, use Open in Google Maps.</p>
+            <label class="fld" for="googleStreetViewApiKey"><span>Maps Embed API key</span>
+              <input type="password" id="googleStreetViewApiKey" placeholder="AIza..." autocomplete="off" spellcheck="false"/>
+            </label>
+          </details>
           <div id="groundResults" class="ground-results"></div>
-          <p id="groundLinks" class="ground-links" hidden>
-            <a class="lnk" id="googleMapsLink" href="#" target="_blank" rel="noopener noreferrer">Open this point in Google Maps Street View</a>
-          </p>
           <details class="fsec">
             <summary class="fsec-h">More options: also search Mapillary</summary>
             <p class="hint">Mapillary needs a free client token from your Mapillary developer account. The token is kept only in this browser, and searches are then sent to Mapillary as well.</p>
@@ -238,6 +246,10 @@
         </section>
 
       </aside>
+      <button type="button" class="panel-rail" id="panelRail" aria-controls="sidebar" onclick="setSidePanel(true)" hidden>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span>Show panel</span>
+      </button>
 
       <div class="content-container">
         <div class="map-panel">
@@ -250,6 +262,14 @@
           <div id="view3DContainer">
             <div id="map3DContainer"></div>
             <canvas id="view3DCanvas"></canvas>
+          </div>
+
+          <div id="streetViewPanel" class="photo-view" hidden>
+            <div class="photo-view__bar">
+              <span id="streetViewCaption">Google Street View</span>
+              <button class="btn sm" type="button" onclick="closeStreetView()">Back to the map</button>
+            </div>
+            <iframe id="streetViewPano" title="Google Street View at the chosen point" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
           </div>
 
           <div id="photoView" class="photo-view" hidden>
@@ -361,9 +381,9 @@
     <ul>
       <li><b>OpenStreetMap</b> serves the street map tiles, and <b>Nominatim</b> (also run by OpenStreetMap) answers the place search box.</li>
       <li><b>Esri</b> serves the satellite imagery and <b>CARTO</b> the labels drawn on top of it.</li>
-            <li><b>Google</b> serves the imagery when you choose Google satellite, in 2D or 3D, and so sees the area you are viewing.</li>
+            <li><b>Google</b> serves the imagery when you choose Google satellite, in 2D or 3D, and Street View when you open it, and so sees the area or point you are viewing.</li>
       <li><b>Overpass</b> servers (overpass-api.de, overpass.private.coffee and overpass.kumi.systems) answer Places and Road angles searches. The tool tries them in that order.</li>
-      <li><b>Panoramax</b> answers Street level searches, and its photos load from the Panoramax server that holds them.</li>
+      <li><b>Panoramax</b> answers Street level searches: the tool asks api.panoramax.xyz, panoramax.openstreetmap.fr and panoramax.ign.fr together, and each photo loads from the server that holds it.</li>
       <li><b>Mapterhorn</b> serves the elevation data for the Line of sight profile and 3D view, and <b>OpenFreeMap</b> serves the building shapes and heights in the 3D view. Both are contacted only once you place two points in Line of sight.</li>
       <li><b>Mapillary</b> is contacted only if you enter your own token for it under More options.</li>
     </ul>
@@ -371,7 +391,7 @@
 
     <h3>The modes</h3>
     <p><b>Places</b> lists every feature OpenStreetMap has tagged around a point. It is only as complete as the local mapping, which is thin in many places investigators care about.</p>
-    <p><b>Street level</b> shows open Panoramax photos near a point and gives a link to open the same point in Google Maps.</p>
+    <p><b>Street level</b> opens Google Street View at the point you click, inside the map panel, once you add a Maps Embed API key, and lists open Panoramax photos taken nearby. Without a key, it links to the same point in Google Maps.</p>
     <p><b>Draw</b> lets the drawing tools under the photo work on the map as well, so you can mark sight lines, areas and notes over the terrain. Each tool draws wherever you use it, on the map or on the photo. On the map, rectangles, polygons, circles and lines are placed with clicks, and the buttons at the top right of the map move and reshape them.</p>
     <p><b>Sun</b> computes where the sun was for a place, date and time, and works backwards from a shadow bearing to the times that fit. The time zone offset is a guess from longitude until you correct it.</p>
     <p><b>Line of sight</b> gives the distance and bearing between two points, draws the terrain profile between them, says whether the bare terrain blocks the view at the eye height you set, and opens a 3D view with terrain and buildings. The elevation model is coarse, so treat the verdict as a first check.</p>
@@ -401,14 +421,14 @@
   <script src="assets/js/map-setup.js?v=20261129.6"></script>
   <script src="assets/js/grid-overlay.js?v=20261129.1"></script>
   <script src="assets/js/angles-mode.js?v=20261129.1"></script>
-  <script src="assets/js/places-mode.js?v=20261129.6"></script>
+  <script src="assets/js/places-mode.js?v=20261129.7"></script>
   <script src="assets/js/resizer.js?v=20261129.1"></script>
   <script src="assets/js/image-layers.js?v=20261129.6"></script>
   <script src="assets/js/sticky-notes.js?v=20261129.1"></script>
   <script src="assets/js/drawing-tools.js?v=20261129.6"></script>
   <script src="assets/js/image-zoom-pan.js?v=20261129.3"></script>
   <script src="assets/js/line-of-sight.js?v=20261129.2"></script>
-  <script src="assets/js/street-view.js?v=20261129.6"></script>
+  <script src="assets/js/street-view.js?v=20261129.7"></script>
   <script src="assets/js/sun-position.js?v=20261129.1"></script>
   <script src="assets/js/project-state.js?v=20261129.6"></script>
 </body>

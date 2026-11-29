@@ -372,7 +372,9 @@ function setSidePanel(open) {
   work.classList.toggle('side-collapsed', !open);
   const toggle = document.getElementById('panelToggle');
   toggle.setAttribute('aria-expanded', String(open));
-  toggle.title = open ? 'Hide the side panel' : 'Show the side panel';
+  document.getElementById('panelToggleLabel').textContent = open ? 'Hide panel' : 'Show panel';
+  document.getElementById('panelToggleIcon').setAttribute('d', open ? 'M10 3L5 8l5 5' : 'M6 3l5 5-5 5');
+  document.getElementById('panelRail').hidden = open;
   try { localStorage.setItem(SIDE_PANEL_KEY, open ? '0' : '1'); } catch (e) { /* storage blocked: the choice lasts this visit */ }
   map.invalidateSize();
   window.dispatchEvent(new Event('resize'));

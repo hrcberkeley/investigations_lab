@@ -1,5 +1,10 @@
-/* ========== STREET LEVEL (Panoramax, optional Mapillary, Google link) ========== */
+/* ========== STREET LEVEL (Google Street View in the panel, Panoramax, optional Mapillary) ========== */
 const MAPILLARY_TOKEN_STORAGE = 'geolocator_mapillaryToken';
+// Same storage name as the original Ground mode, so a key saved there still works.
+const STREET_VIEW_KEY_STORAGE = 'geolocator_googleStreetViewApiKey';
+// The meta-catalogue answers for every Panoramax server but is sometimes down, so two large
+// servers are asked directly as well and the results are merged.
+const PANORAMAX_HOSTS = ['https://api.panoramax.xyz', 'https://panoramax.openstreetmap.fr', 'https://panoramax.ign.fr'];
 const GROUND_SEARCH_DEGREES = 0.0014; // about 150 m north-south; Mapillary needs a box under 0.01 degrees
 const groundLayer = L.layerGroup();
 let groundPoint = null;
@@ -10,8 +15,8 @@ function groundBox(latlng) {
   return [latlng.lng - dLng, latlng.lat - GROUND_SEARCH_DEGREES, latlng.lng + dLng, latlng.lat + GROUND_SEARCH_DEGREES].map((v) => v.toFixed(6));
 }
 
-async function searchPanoramax(latlng) {
-  const res = await fetch(`https://api.panoramax.xyz/api/search?bbox=${groundBox(latlng).join(',')}&limit=40`, { signal: AbortSignal.timeout(20000) });
+async function searchPanoramaxHost(host, latlng) {
+  const res = await fetch(`${host}/api/search?bbox=${groundBox(latlng).join(',')}&limit=40`, { signal: AbortSignal.timeout(12000) });
   if (!res.ok) throw new Error(`Panoramax answered ${res.status}`);
   const data = await res.json();
   return (data.features || []).filter((f) => f.geometry && f.assets && f.assets.thumb).map((f) => ({
@@ -25,8 +30,20 @@ async function searchPanoramax(latlng) {
     license: f.properties.license || 'see source',
     thumb: f.assets.thumb.href,
     large: (f.assets.sd || f.assets.thumb).href,
-    link: `https://api.panoramax.xyz/#focus=pic&pic=${encodeURIComponent(f.id)}`
+    link: `${host}/#focus=pic&pic=${encodeURIComponent(f.id)}`
   }));
+}
+
+// Ask every host at once; keep what answers, one entry per photo.
+async function searchPanoramax(latlng) {
+  const results = await Promise.allSettled(PANORAMAX_HOSTS.map((host) => searchPanoramaxHost(host, latlng)));
+  const ok = results.filter((r) => r.status === 'fulfilled');
+  if (!ok.length) {
+    const reason = results[0].reason;
+    throw new Error(reason && reason.name === 'TimeoutError' ? 'no Panoramax server answered in 12 seconds' : (reason && reason.message) || 'no Panoramax server answered');
+  }
+  const seen = new Set();
+  return ok.flatMap((r) => r.value).filter((shot) => !seen.has(shot.id) && seen.add(shot.id));
 }
 
 async function searchMapillary(latlng, token) {
@@ -68,7 +85,7 @@ function renderGroundResults(shots, notes) {
   summary.className = 'headline';
   summary.textContent = shots.length
     ? `${shots.length} photos were taken within about 150 m.`
-    : 'No open street-level photos were found within about 150 m. Try a nearby street or the Google Maps link below.';
+    : 'No open street-level photos were found within about 150 m. Street View or a nearby street may have more.';
   list.appendChild(summary);
   notes.forEach((text) => {
     const p = document.createElement('p');
@@ -112,6 +129,8 @@ async function handleGroundClick(latlng) {
   const link = document.getElementById('googleMapsLink');
   link.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latlng.lat.toFixed(6)},${latlng.lng.toFixed(6)}`;
   document.getElementById('groundLinks').hidden = false;
+  syncStreetViewButton();
+  if (streetViewKey()) showStreetView();
 
   const request = ++groundRequest;
   const token = (document.getElementById('mapillaryToken').value || '').trim();
@@ -125,7 +144,7 @@ async function handleGroundClick(latlng) {
   results.forEach((result, index) => {
     const name = index === 0 ? 'Panoramax' : 'Mapillary';
     if (result.status === 'fulfilled') shots = shots.concat(result.value);
-    else notes.push(`${name} could not be searched: ${result.reason && result.reason.name === 'TimeoutError' ? 'it did not answer in 20 seconds' : result.reason.message}.`);
+    else notes.push(`${name} could not be searched: ${result.reason && result.reason.name === 'TimeoutError' ? 'it did not answer in 12 seconds' : result.reason.message}.`);
   });
   shots.sort((a, b) => latlng.distanceTo([a.lat, a.lng]) - latlng.distanceTo([b.lat, b.lng]));
   renderGroundResults(shots, notes);
@@ -133,6 +152,7 @@ async function handleGroundClick(latlng) {
 }
 
 function openPhotoView(shot, info) {
+  closeStreetView();
   const view = document.getElementById('photoView');
   const img = document.getElementById('photoViewImage');
   img.referrerPolicy = 'no-referrer';
@@ -151,6 +171,41 @@ function openPhotoView(shot, info) {
   if (typeof syncDrawingPanel === 'function') syncDrawingPanel();
 }
 
+/* Google Street View, in the map panel, through the Maps Embed API and the user's own key. */
+function streetViewKey() {
+  return (document.getElementById('googleStreetViewApiKey').value || '').trim();
+}
+
+function syncStreetViewButton() {
+  const hasKey = !!streetViewKey();
+  const button = document.getElementById('streetViewOpen');
+  button.hidden = !hasKey;
+  document.getElementById('streetViewKeyBox').open = !hasKey && !!groundPoint;
+}
+
+function showStreetView() {
+  if (!groundPoint) return;
+  const key = streetViewKey();
+  if (!key) { syncStreetViewButton(); return; }
+  const { lat, lng } = groundPoint.getLatLng();
+  closePhotoView();
+  const pano = document.getElementById('streetViewPano');
+  pano.src = `https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(key)}&location=${lat.toFixed(6)},${lng.toFixed(6)}&heading=0&pitch=0&fov=90`;
+  document.getElementById('streetViewCaption').textContent = `Google Street View near ${lat.toFixed(5)}, ${lng.toFixed(5)}. If it stays grey, Google has no panorama within about 50 m.`;
+  document.getElementById('streetViewPanel').hidden = false;
+  currentView = 'streetview';
+  if (typeof syncDrawingPanel === 'function') syncDrawingPanel();
+}
+
+function closeStreetView() {
+  const panel = document.getElementById('streetViewPanel');
+  if (panel.hidden) return;
+  panel.hidden = true;
+  document.getElementById('streetViewPano').src = 'about:blank';
+  currentView = '2d';
+  if (typeof syncDrawingPanel === 'function') syncDrawingPanel();
+}
+
 function closePhotoView() {
   const view = document.getElementById('photoView');
   if (view.hidden) return;
@@ -162,6 +217,7 @@ function closePhotoView() {
 
 function detachGroundMode() {
   closePhotoView();
+  closeStreetView();
   if (map.hasLayer(groundLayer)) map.removeLayer(groundLayer);
 }
 
@@ -189,7 +245,7 @@ function startTask(mode) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  ['mapillaryClientId', 'mapillaryClientSecret', 'mapillaryAccessToken', 'mapillaryTokenExpiry', 'geolocator_googleStreetViewApiKey', 'googleStreetViewApiKey', 'mapboxToken'].forEach((key) => {
+  ['mapillaryClientId', 'mapillaryClientSecret', 'mapillaryAccessToken', 'mapillaryTokenExpiry', 'googleStreetViewApiKey', 'mapboxToken'].forEach((key) => {
     localStorage.removeItem(key);
   });
   const token = document.getElementById('mapillaryToken');
@@ -198,6 +254,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const value = token.value.trim();
     if (value) localStorage.setItem(MAPILLARY_TOKEN_STORAGE, value);
     else localStorage.removeItem(MAPILLARY_TOKEN_STORAGE);
+  });
+
+  const svKey = document.getElementById('googleStreetViewApiKey');
+  svKey.value = localStorage.getItem(STREET_VIEW_KEY_STORAGE) || '';
+  svKey.addEventListener('change', () => {
+    const value = svKey.value.trim();
+    if (value) localStorage.setItem(STREET_VIEW_KEY_STORAGE, value);
+    else localStorage.removeItem(STREET_VIEW_KEY_STORAGE);
+    syncStreetViewButton();
+    if (value && groundPoint) showStreetView();
   });
 
   initFilters();
@@ -209,6 +275,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 window.handleGroundClick = handleGroundClick;
 window.closePhotoView = closePhotoView;
+window.showStreetView = showStreetView;
+window.closeStreetView = closeStreetView;
 window.showHelp = showHelp;
 window.hideHelp = hideHelp;
 window.startTask = startTask;
