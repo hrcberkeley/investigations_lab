@@ -21,7 +21,7 @@ Then open http://localhost:8765. Any static host works too, GitHub Pages include
 | `index.html`, `style.css`, `app.js` | The homepage. `app.js` renders everything from `content.json` and runs the hero. |
 | `content.json` | The single list of stages, worksheets, tools and investigations. |
 | `sheets/` | The worksheets, as Word documents and as web pages built from them. After changing a `.docx` or a worksheet entry, run `python3 sheets/build.py` (needs [pandoc](https://pandoc.org)). |
-| `tools/` | The browser tools. Each folder is self-contained and opens on its own. |
+| `tools/` | The browser tools. Each folder is self-contained and opens on its own. `tools/index.html` (with `app.js`, `style.css` and `images/`) is the toolkit portal, a single page listing every browser tool; it is copied from the toolkit repository by its `deploy/sync-to-kit.sh`. |
 
 The Chrome extensions and desktop apps (Sidekick, Canary, Save to Sheets, HRC Archiver) live in their own repositories. The page links to them.
 

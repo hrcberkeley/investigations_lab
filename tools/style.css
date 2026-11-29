@@ -1,0 +1,32 @@
+/* Portal layout only. Tokens, type and components come from shared/toolkit.css. */
+body { overflow: auto; }
+.app { min-height: 100%; height: auto; }
+.brand { text-decoration: none; }
+.brand img { border-radius: 4px; }
+
+.portal { max-width: 880px; margin: 0 auto; padding: 48px 16px 72px; }
+.portal h1 { margin: 10px 0 14px; font-size: clamp(34px, 5.4vw, 56px); line-height: .95; font-weight: 780; font-stretch: 66%; }
+.portal .lede { max-width: 66ch; }
+.portal > .hint { margin-top: 12px; max-width: 66ch; }
+
+.seg { margin-top: 32px; flex-wrap: wrap; }
+
+.tools { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.tool { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.tool:hover { border-color: var(--line-2); }
+.tool-h { display: flex; align-items: center; gap: 16px; padding: 14px 16px; }
+.tool-t { flex: 1; min-width: 0; }
+.tool h2 { margin: 0; font-size: 19px; font-weight: 720; font-stretch: 85%; }
+.tool-sum { margin: 2px 0 0; color: var(--ink-2); max-width: 70ch; }
+.tool-more { border-top: 1px solid var(--line); padding: 8px 16px; }
+.tool-more summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.tool-more summary:hover { color: var(--ink); }
+.tool-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 20px; padding: 10px 0 8px; }
+.tool-body p { margin: 0 0 8px; max-width: 62ch; }
+.tool-body img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 640px) {
+    .tool-h { flex-wrap: wrap; }
+    .tool-body { grid-template-columns: 1fr; }
+}
+
+.foot { padding: 24px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: center; }
