@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>File transfer · Investigations Lab</title>
+<script src="../shared/kit-context.js" data-tool="hrcshare" defer></script>
 <link rel="stylesheet" href="../shared/toolkit.css">
 <style>
   .statusline{flex:none;min-height:34px;padding:7px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:13.5px;color:var(--ink-2)}
@@ -51,7 +52,6 @@
   <main class="screen wrap" id="scrStart">
     <div class="imp">
       <div>
-        <p class="eyebrow">Investigations Lab · File transfer</p>
         <h1>Send a file straight to another browser</h1>
         <p class="lede">Choose a file and this page writes an invite code for you to send to the other person, who opens this same page, pastes it in and sends you a reply code. The file then travels directly between the two browsers, encrypted in transit, and is never uploaded or stored anywhere else. In the default same-network mode the page contacts no server at all once it has loaded; the across-networks option under More options asks a public Google server to help the two browsers find each other.</p>
         <div class="drop" id="dropZone">

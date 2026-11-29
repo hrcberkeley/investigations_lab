@@ -4,38 +4,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Investigations Lab Toolkit</title>
+    <title>Browser tools for open source investigations · Investigations Lab</title>
     <link rel="stylesheet" href="shared/toolkit.css">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <div class="app">
-        <header class="bar">
-            <a class="brand" href="./">
-                <img src="HRCLogo.webp" alt="" width="22" height="22">
-                <b>Investigations Lab</b><span>Toolkit</span>
-            </a>
-            <span class="sp"></span>
-            <a class="lnk" href="https://hrcberkeley.github.io/investigations_lab/">Worksheets and the full kit</a>
-            <a class="lnk" href="https://give.berkeley.edu/giftdetails?fund1=FU0718000" target="_blank" rel="noopener">Support our work</a>
-        </header>
+    <a class="skip" href="#main">Skip to the tools</a>
+    <header class="site">
+        <a class="lab" href="https://hrcberkeley.github.io/investigations_lab/">
+            <span class="labmark" aria-hidden="true"></span>
+            <span><b>Human Rights Center Investigations Lab</b><span>UC Berkeley School of Law</span></span>
+        </a>
+        <nav aria-label="Site">
+            <a href="./" aria-current="page">Tools</a>
+            <a href="https://hrcberkeley.github.io/investigations_lab/">Worksheets and the full kit</a>
+            <a href="https://give.berkeley.edu/giftdetails?fund1=FU0718000" target="_blank" rel="noopener">Support our work</a>
+        </nav>
+    </header>
 
-        <main class="screen">
-            <div class="portal">
-                <p class="eyebrow">Human Rights Investigations Lab, UC Berkeley</p>
-                <h1>Tools for open source investigations</h1>
-                <p class="lede">These tools bring machine learning to everyday investigative work, such as checking where a photo was taken, transcribing a recording or finding patterns in a large collection, without asking you to install anything or write code. Your files are processed in your own browser and are never uploaded. Some tools do fetch maps, models, code libraries or public data from outside servers, and each one says which, so you can decide whether that is acceptable for your case.</p>
-                <p class="hint">Every tool here is a working prototype from our lab. They are useful, but they make mistakes, so treat their output as a lead to verify rather than a finding.</p>
+    <main id="main" class="portal">
+        <h1>Browser tools for open source investigations</h1>
+        <p class="lede">These tools bring machine learning to everyday investigative work, such as checking where a photo was taken, transcribing a recording or finding patterns in a large collection, without asking you to install anything or write code. Your files are processed in your own browser and are never uploaded. Some tools do fetch maps, models, code libraries or public data from outside servers, and each one says which, so you can decide whether that is acceptable for your case.</p>
 
-                <nav class="seg" id="filter" aria-label="Show tools for a task"></nav>
+        <dl class="record">
+            <div><dt>Tools</dt><dd><span class="mono" id="count">13</span>, run in your browser</dd></div>
+            <div><dt>Your files</dt><dd class="mk-custody"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 2.5 3.2v4.2c0 3.4 2.3 6.1 5.5 7.4 3.2-1.3 5.5-4 5.5-7.4V3.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Processed in your own browser, never uploaded</span></dd></div>
+            <div><dt>Servers</dt><dd>Each row lists what its tool contacts</dd></div>
+            <div><dt>Status</dt><dd class="mk-caveat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 14.8 14H1.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.6M8 11.6v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Working prototypes: treat output as a lead to verify</span></dd></div>
+        </dl>
 
-                <ol class="tools" id="tools"></ol>
-            </div>
-        </main>
+        <h2 class="sect" id="tools-h">The tools, by stage of the method</h2>
+        <div class="filter" id="filter" role="group" aria-label="Show tools for a stage"></div>
+        <p class="sr" id="shown" aria-live="polite"></p>
 
-        <footer class="foot">University of California, Berkeley, Human Rights Investigations Lab</footer>
-    </div>
+        <div class="tbox" role="region" aria-labelledby="tools-h" tabindex="0">
+            <table class="tools">
+                <thead>
+                    <tr><th scope="col">Tool</th><th scope="col">Stage</th><th scope="col">What it does</th><th scope="col">It contacts</th><th scope="col">First download</th><th scope="col"><span class="sr">Open</span></th></tr>
+                </thead>
+                <tbody id="rows"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer class="foot">
+        <nav aria-label="More">
+            <a href="https://hrcberkeley.github.io/investigations_lab/">Worksheets and the full kit</a>
+            <a href="https://give.berkeley.edu/giftdetails?fund1=FU0718000" target="_blank" rel="noopener">Support our work</a>
+            <a href="https://github.com/hrcberkeley/investigations_lab/issues">Report a problem</a>
+        </nav>
+        <p>Human Rights Center Investigations Lab, UC Berkeley School of Law</p>
+    </footer>
 
     <script src="app.js"></script>
 </body>

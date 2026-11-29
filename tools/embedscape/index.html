@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>EmbedScape | Investigations Lab</title>
+<script src="../shared/kit-context.js" data-tool="embedscape" defer></script>
   <meta name="description" content="Map a collection of texts by meaning and search it, in the browser. The texts never leave the device.">
   <link rel="stylesheet" href="../shared/toolkit.css">
   <link rel="stylesheet" href="./style.css">
@@ -30,7 +31,6 @@
   <section class="screen wrap" id="scr-in" tabindex="-1">
     <div class="imp">
       <div>
-        <p class="eyebrow">Investigations Lab · EmbedScape</p>
         <h1>Map a collection of texts by what they mean</h1>
         <p class="lede">Open a spreadsheet of short texts, such as posts, testimonies or headlines, or a set of plain-text and PDF documents. A language model running in this browser places each text on a map so that texts about the same thing sit close together, even when they are written in different languages, and you can then search the collection by meaning rather than by keyword. Your files are read on this device and never uploaded. The first time you build a map, the browser downloads the program code from jsDelivr and the model, multilingual E5 small (about 135 MB), from Hugging Face, and keeps both for next time; opening an Excel file also fetches the spreadsheet reader from cdn.sheetjs.com.</p>
         <div class="drop" id="drop">

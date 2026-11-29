@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Image and video search · Investigations Lab</title>
+<script src="../shared/kit-context.js" data-tool="jepajepa" defer></script>
 <link rel="stylesheet" href="../shared/toolkit.css">
 <style>
 .prog{margin-top:14px;display:grid;gap:6px}
@@ -82,7 +83,6 @@ dialog::backdrop{background:rgba(8,17,31,.55)}
   <section class="screen wrap" id="scr-import">
     <div class="imp">
       <div>
-        <p class="eyebrow">Investigations Lab · Image and video search</p>
         <h1>Search a pile of <em>images</em> and video</h1>
         <p class="lede">Add a folder of photos or videos and this tool sorts them into groups that look alike, finds every picture or video frame that resembles one you give it, and finds frames that match a description you type, such as "a white truck on a dirt road". Your files are read in this browser and never uploaded; the collection is saved in this browser's own storage. To do this it downloads the SigLIP 2 image model (about 95 MB) from Hugging Face and the ONNX runtime (about 27 MB) from the jsDelivr CDN the first time, and keeps them in the browser's cache after that. Searching by description downloads a further 318 MB text model, and the optional object detector about 360 MB, only when you first use them.</p>
         <div class="drop" id="drop">

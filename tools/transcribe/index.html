@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transcriber | Investigations Lab</title>
+<script src="../shared/kit-context.js" data-tool="transcriber" defer></script>
 <meta name="description" content="Transcribe interviews and video with Whisper in the browser. The file never leaves the device.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../shared/toolkit.css">
@@ -55,7 +56,6 @@
   <section class="screen wrap" id="scr-import">
     <div class="imp">
       <div>
-        <p class="eyebrow">Investigations Lab · Transcriber</p>
         <h1>Transcribe interviews and video</h1>
         <p class="lede">Bring in a recording and Whisper writes down what is said, with timestamps you can click to hear each line again. The file is read in this browser and never uploaded. The first time, the page fetches the transcription library from jsDelivr and the Whisper model, about 560 MB, from Hugging Face. Both stay in the browser cache, so later transcriptions work offline.</p>
         <div class="drop" id="drop">
