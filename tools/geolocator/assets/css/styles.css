@@ -107,8 +107,8 @@ fieldset.plain legend{font-size:13px;font-weight:600;color:var(--muted);padding:
 .leaflet-control-geocoder-form input{width:min(240px,40vw);font:inherit;font-size:13.5px}
 /* Map background switch, under the place search */
 .leaflet-control.basemap{background:var(--surface);border-color:var(--line-2)}
-/* Geoman's buttons only matter where shapes are drawn on the map. */
-body:not([data-mode=draw]):not([data-mode=angles]) .leaflet-pm-toolbar{display:none}
+/* Geoman's buttons only draw the search area of Road angles; the Draw mode uses the toolbar under the photo. */
+body:not([data-mode=angles]) .leaflet-pm-toolbar{display:none}
 .leaflet-popup-content{min-width:220px;font-family:var(--sans);font-size:13px}
 .popup-title{font-weight:700;font-size:14px}
 .popup-category{color:var(--muted);font-family:var(--mono);font-size:12px;margin:2px 0 6px}
@@ -159,6 +159,7 @@ body.resizing .resizer{pointer-events:auto!important}
 .toolbar .seg.tools .tool-btn{display:inline-flex;align-items:center;padding:0 7px}
 .draw-target{font-size:12.5px;color:var(--muted)}
 .toolbar .seg button.active,.toolbar .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line-2),0 1px 2px rgba(0,0,0,.08)}
+.toolbar .btn:disabled{opacity:.45;cursor:default}
 .tb-group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tb-more{flex-basis:100%}
 .tb-more{display:block;text-align:left}
@@ -175,7 +176,7 @@ body.resizing .resizer{pointer-events:auto!important}
 /* Once there is something to list, the list keeps one height, so selecting a photo or adding a
    drawing never pushes the toolbar or shrinks the photo; longer lists scroll inside it. */
 .layers-panel[open]:has(.layer-item){height:32%}
-.layers-add{position:absolute;top:4px;right:10px}
+.layers-add{position:absolute;top:4px;right:10px;display:flex;gap:6px}
 .layers-panel>summary{list-style:none;display:block;width:max-content;font-weight:650}
 .layers-panel>summary::-webkit-details-marker{display:none}
 .layers-list{display:grid;gap:6px;margin-top:6px}
@@ -197,6 +198,8 @@ body.resizing .resizer{pointer-events:auto!important}
 .layer-btn:hover{background:var(--surface-2)}
 
 /* Sticky notes */
+.canvas-text-editor{position:absolute;z-index:1600;pointer-events:auto;margin:0;padding:0;border:1px dashed var(--pri);border-radius:2px;background:color-mix(in srgb,var(--surface) 70%,transparent);font-family:Inter,Arial,sans-serif;line-height:1.2;resize:none;overflow:hidden;white-space:pre;transform-origin:0 0;outline:0;box-shadow:none}
+.layer-item.drawing-layer.active{border-color:var(--pri);background:var(--surface-2)}
 .sticky-note{position:absolute;z-index:1500;pointer-events:auto;min-width:180px;max-width:250px;padding:8px;border-radius:6px;background:#fff4b8;border:1px solid #d9c25a;color:#222;user-select:none}
 .sticky-note.dragging{opacity:.85}
 .sticky-note-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;cursor:move;font-size:12px;color:#665b20}
@@ -246,3 +249,14 @@ dialog::backdrop{background:rgba(8,17,31,.45)}
 }
 #sunReadout b{font-size:inherit}
 .tasks .lnk{display:inline;text-align:left}
+
+/* Stitch a panorama */
+.stitch{width:min(760px,calc(100vw - 24px))}
+.stitch-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:4px}
+.stitch-list label{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.stitch-order{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--line);font-size:12px;font-weight:700}
+.stitch-order:empty{visibility:hidden}
+.stitch-status.error,.stitch-warning{color:#b42318}
+.stitch-preview{display:block;width:100%;height:auto;margin:8px 0;border:1px solid var(--line)}
+.stitch-table{border-collapse:collapse;font-size:13px;margin:8px 0}
+.stitch-table th,.stitch-table td{padding:3px 10px 3px 0;text-align:left}

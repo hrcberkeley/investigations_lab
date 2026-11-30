@@ -371,7 +371,7 @@
       "stage": "verify",
       "kind": "browser",
       "name": "Geolocator",
-      "summary": "2D and 3D maps, satellite imagery, line-of-sight, sun elevation and shadow analysis in one place.",
+      "summary": "2D and 3D maps, satellite imagery, line-of-sight, sun elevation and shadow analysis, and panorama stitching from overlapping photos, in one place.",
       "launch": "geolocator/",
       "needs": "Best on a laptop or desktop.",
       "image": "images/tools/geolocator.jpg"

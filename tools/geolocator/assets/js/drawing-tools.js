@@ -33,8 +33,13 @@ function hexToRgba(hex, opacity) {
 // Draw mode, where the map takes drawings too.
 function updateDrawTarget() {
   const label = document.getElementById('drawTarget');
-  if (label) label.textContent = mapMode === 'draw' ? 'Draws on the map and the photo' : 'Draws on the photo';
+  if (label) label.textContent = mapMode === 'draw' ? 'Draws on the map and the photo' : 'Draws on the photo. Switch to Draw to use the map too.';
 }
+
+const POINT_SHAPES = ['line', 'arrow', 'polygon', 'freehand'];
+const ALL_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right', 'top-center', 'bottom-center'];
+const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+const TEXT_FONT = 'Inter, Arial, sans-serif';
 
 class KonvaPanel {
   constructor(key, container, router, options = {}) {
@@ -53,6 +58,14 @@ class KonvaPanel {
     this.pointerEnabled = false;
     this.boundHandleWheel = (event) => this.handleWheel(event);
     this.overlay.addEventListener('wheel', this.boundHandleWheel, { passive: false });
+    // Whether the current press began on empty canvas. A click that ends on empty canvas after
+    // starting on an item or a handle must not drop the selection.
+    this.pressedEmpty = true;
+    this.overlay.addEventListener('pointerdown', (event) => {
+      this.stage.setPointersPositions(event);
+      const at = this.stage.getPointerPosition();
+      this.pressedEmpty = !at || !this.stage.getIntersection(at);
+    }, true);
     const overlayZIndex = options.zIndex != null ? options.zIndex : 30;
     this.overlay.style.zIndex = String(overlayZIndex);
 
@@ -82,7 +95,7 @@ class KonvaPanel {
     this.transformer = new Konva.Transformer({
       rotateEnabled: true,
       rotateAnchorOffset: 30,
-      enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right', 'top-center', 'bottom-center'],
+      enabledAnchors: ALL_ANCHORS,
       anchorSize: 8,
       borderStroke: '#1971c2',
       borderStrokeWidth: 1
@@ -118,39 +131,90 @@ class KonvaPanel {
   setPointerEnabled(enabled) {
     this.pointerEnabled = !!enabled;
     if (this.forwarding) return;
+    // Never drop pointer events mid-drawing, or the release would be lost.
+    const drawing = this.drawingShape || this.pendingPolygon;
+    this.overlay.style.pointerEvents = this.pointerEnabled || drawing ? 'auto' : 'none';
+  }
 
-    // CRITICAL: Never disable pointer events during active drawing
-    // This ensures mouseup/touchend events are always captured
-    if (this.drawingShape || this.pendingPolygon) {
-      this.overlay.style.pointerEvents = 'auto';
-      return;
+  // Selection: the transformer's nodes are the selection. Text resizes from its corners only,
+  // keeping its proportions.
+  selected() {
+    return this.transformer.nodes().filter((node) => this.shapes.has(node));
+  }
+
+  setSelection(shapes) {
+    const next = shapes.filter((shape) => shape && this.shapes.has(shape) && !isShapeDestroyed(shape));
+    const current = this.transformer.nodes();
+    const changed = next.length !== current.length || next.some((shape, i) => shape !== current[i]);
+    const proportional = next.some((shape) => shape.getAttr('shapeType') === 'text');
+    this.transformer.keepRatio(proportional);
+    this.transformer.enabledAnchors(proportional ? CORNER_ANCHORS : ALL_ANCHORS);
+    this.transformer.nodes(next);
+    this.activeShape = next[next.length - 1] || null;
+    // Drawn at once, so the next press already hits the handles where they now are.
+    if (changed) this.layer.draw(); else this.layer.batchDraw();
+    if (changed && this.router && typeof this.router.handleSelectionChange === 'function') {
+      this.router.handleSelectionChange();
     }
+  }
 
-    const tool = this.router.state.tool;
-    const usesMapGeoman = this.isMapOverlay()
-      && this.router
-      && typeof this.router.usesGeoman === 'function'
-      && this.router.usesGeoman(tool);
-    const isDrawingTool = this.router && typeof this.router.isDrawingTool === 'function'
-      ? this.router.isDrawingTool(tool) && !usesMapGeoman
-      : false;
-    
-    // For panels that forward events (all except 'image'), if the pan tool
-    // is active AND we're not in a drawing tool mode, we want to be able to 
-    // interact with the underlying canvas, so we disable pointer events on the overlay.
-    // However, if enabled is true (panel is active) OR we're using a drawing tool, keep events enabled
-    if (tool === 'pan' && this.key !== 'image' && !enabled && !isDrawingTool) {
-      this.overlay.style.pointerEvents = 'none';
-      return;
+  // Shapes from back to front, which is also the order they are saved in.
+  orderedShapes() {
+    return this.layer.getChildren().filter((node) => this.shapes.has(node));
+  }
+
+  // An unfilled shape is picked by its outline, as on the Leaflet map, so whatever is under its
+  // empty middle (the map, a photo, another item) stays reachable, even when zooming in makes the
+  // shape fill the view. The wider hit stroke keeps thin outlines easy to grab.
+  refreshHit(shape) {
+    const fill = shape.fill();
+    shape.setAttrs({
+      fillEnabled: !!fill && fill !== 'transparent' && !/,\s*0(?:\.0*)?\s*\)$/.test(fill),
+      hitStrokeWidth: Math.max(10, shape.strokeWidth() || 0)
+    });
+  }
+
+  // Lines keep their place in their points, not in a node transform, so a moved or resized line
+  // saves, undoes and copies like a freshly drawn one.
+  bakeTransform(shape) {
+    if (!POINT_SHAPES.includes(shape.getAttr('shapeType'))) return;
+    const transform = shape.getTransform();
+    const points = shape.points();
+    const baked = [];
+    for (let i = 0; i < points.length; i += 2) {
+      const point = transform.point({ x: points[i], y: points[i + 1] });
+      baked.push(point.x, point.y);
     }
+    this.resetShapeTransform(shape);
+    shape.points(baked);
+    this.transformer.forceUpdate();
+  }
 
-    // If we're using a canvas drawing tool, always enable pointer events regardless of enabled flag
-    if (isDrawingTool) {
-      this.overlay.style.pointerEvents = 'auto';
-      return;
+  // After a shape has moved or changed size: pin it again to the map or to the photo under it.
+  settleShape(shape) {
+    this.bakeTransform(shape);
+    if (this.shouldTrackGeo()) this.captureGeoReference(shape);
+    if (this.isImagePanel()) this.captureImageLayerReference(shape);
+    if (shape.getAttr('shapeType') === 'arrow') {
+      this.updateArrowMeasurement(shape);
+      this.updateArrowIntersections(shape);
     }
+  }
 
-    this.overlay.style.pointerEvents = this.pointerEnabled ? 'auto' : 'none';
+  shapeFromState(state) {
+    const common = { stroke: state.stroke, strokeWidth: state.strokeWidth, dash: state.dash || [], fill: state.fill, shapeType: state.type };
+    if (state.type === 'rect') return new Konva.Rect(common);
+    if (state.type === 'ellipse') return new Konva.Ellipse(common);
+    if (state.type === 'circle') return new Konva.Circle(common);
+    if (state.type === 'arrow') return new Konva.Arrow({ ...common, pointerLength: 14, pointerWidth: 14 });
+    if (['line', 'polygon', 'freehand'].includes(state.type)) {
+      return new Konva.Line({ ...common, closed: state.type === 'polygon', lineCap: 'round', lineJoin: 'round' });
+    }
+    // Text carries a pale outline so it reads over a photo or satellite imagery.
+    if (state.type === 'text') {
+      return new Konva.Text({ ...common, fontFamily: TEXT_FONT, lineHeight: 1.2, stroke: 'rgba(255,255,255,0.85)', strokeWidth: 3, lineJoin: 'round', fillAfterStrokeEnabled: true });
+    }
+    return null;
   }
 
   resize() {
@@ -168,6 +232,7 @@ class KonvaPanel {
   }
 
   clear() {
+    this.setSelection([]);
     [...this.shapes].forEach(shape => {
       this.cleanupArrowLabel(shape, true);
       if (window.drawingLayerRegistry && typeof window.drawingLayerRegistry.unregisterKonvaShape === 'function') {
@@ -188,16 +253,12 @@ class KonvaPanel {
   }
 
   registerShape(shape) {
-    // An unfilled shape is picked by its outline, as on the Leaflet map, so whatever is under its
-    // empty middle (the map, a photo, another item) stays reachable, even when zooming in makes the
-    // shape fill the view. The wider hit stroke keeps thin outlines easy to grab.
-    const fill = shape.fill();
     shape.setAttrs({
-      draggable: true,
+      draggable: this.router.state.tool === 'pan',
       name: 'drawing-shape',
-      fillEnabled: !!fill && fill !== 'transparent' && !/,\s*0(?:\.0*)?\s*\)$/.test(fill),
-      hitStrokeWidth: Math.max(10, shape.strokeWidth() || 0)
+      strokeScaleEnabled: false
     });
+    this.refreshHit(shape);
 
     shape.on('dragstart transformstart', () => {
       shape._initialState = this.serializeShape(shape);
@@ -205,12 +266,7 @@ class KonvaPanel {
 
     shape.on('dragend transformend', () => {
       if (!shape._initialState) return;
-      if (this.shouldTrackGeo()) {
-        this.captureGeoReference(shape);
-      }
-      if (this.isImagePanel()) {
-        this.captureImageLayerReference(shape);
-      }
+      this.settleShape(shape);
       const before = shape._initialState;
       const after = this.serializeShape(shape);
       shape._initialState = null;
@@ -225,12 +281,25 @@ class KonvaPanel {
         : false;
       if (!pendingSunAssignment && this.router.state.tool !== 'pan') return;
       evt.cancelBubble = true;
-      this.transformer.nodes([shape]);
+      // Shift-click adds to or takes from the selection; a plain click selects only this shape.
+      if (evt.evt && evt.evt.shiftKey && !pendingSunAssignment) {
+        const current = this.selected();
+        this.setSelection(current.includes(shape) ? current.filter((other) => other !== shape) : [...current, shape]);
+      } else {
+        this.setSelection([shape]);
+      }
       this.activeShape = shape;
-      this.layer.batchDraw();
       if (this.router && typeof this.router.handleShapeSelection === 'function') {
         this.router.handleShapeSelection(this.key, shape);
       }
+    });
+
+    // A press selects straight away, so the handles are there while the shape is dragged. A press
+    // on a shape that is already part of a selection keeps it, so the group moves together.
+    shape.on('mousedown touchstart', (evt) => {
+      if (this.router.state.tool !== 'pan' || (evt.evt && evt.evt.shiftKey)) return;
+      if (this.router.hasPendingSunAssignment && this.router.hasPendingSunAssignment()) return;
+      if (!this.selected().includes(shape)) this.setSelection([shape]);
     });
 
     if (shape.getAttr('shapeType') === 'arrow') {
@@ -289,10 +358,9 @@ class KonvaPanel {
   }
 
   removeShape(shape) {
+    const remaining = this.transformer.nodes().filter((node) => node !== shape);
     this.shapes.delete(shape);
-    if (this.transformer.nodes().includes(shape)) {
-      this.transformer.nodes([]);
-    }
+    this.setSelection(remaining);
     this.cleanupArrowLabel(shape);
     this.removeAngleMarkersForShape(shape, true);
     if (window.drawingLayerRegistry && typeof window.drawingLayerRegistry.unregisterKonvaShape === 'function') {
@@ -337,7 +405,7 @@ class KonvaPanel {
         result = { ...common, points: [...shape.points()] };
         break;
       case 'text':
-        result = { ...common, x: shape.x(), y: shape.y(), text: shape.text(), fontSize: shape.fontSize() };
+        result = { ...common, stroke: undefined, strokeWidth: undefined, dash: undefined, x: shape.x(), y: shape.y(), text: shape.text(), fontSize: shape.fontSize() };
         break;
       default:
         result = null;
@@ -367,9 +435,11 @@ class KonvaPanel {
 
   applyShapeState(shape, state) {
     if (!state) return;
-    shape.stroke(state.stroke);
-    shape.strokeWidth(state.strokeWidth);
-    shape.dash(state.dash || []);
+    if (state.type !== 'text') {
+      shape.stroke(state.stroke);
+      shape.strokeWidth(state.strokeWidth);
+      shape.dash(state.dash || []);
+    }
     shape.fill(state.fill || 'rgba(0,0,0,0)');
     shape.rotation(state.rotation || 0);
     shape.scaleX(state.scaleX == null ? 1 : state.scaleX);
@@ -378,6 +448,7 @@ class KonvaPanel {
     shape.skewY(state.skewY || 0);
     shape.offsetX(state.offsetX || 0);
     shape.offsetY(state.offsetY || 0);
+    this.refreshHit(shape);
     switch (state.type) {
       case 'rect':
         shape.position({ x: state.x, y: state.y });
@@ -397,6 +468,7 @@ class KonvaPanel {
       case 'arrow':
       case 'polygon':
       case 'freehand':
+        shape.position({ x: 0, y: 0 });
         shape.points(state.points);
         if (state.type === 'arrow') {
           this.ensureArrowLabel(shape);
@@ -541,6 +613,25 @@ class KonvaPanel {
       return;
     }
 
+    if (tool === 'text') {
+      evt.cancelBubble = true;
+      if (this.textEditor) return;
+      const hit = evt.target !== this.stage && evt.target.getAttr('shapeType') === 'text' ? evt.target : null;
+      if (hit) {
+        this.editText(hit);
+        return;
+      }
+      const at = this.getPointerPosition(evt);
+      if (!at) return;
+      // 20 px on screen at the current zoom of the photo view.
+      const fontSize = Math.max(1, Math.min(500, Math.round(20 / (this.viewportTransform.scaleX || 1))));
+      const text = this.shapeFromState({ type: 'text', fill: this.router.state.color });
+      text.setAttrs({ x: at.x, y: at.y, text: '', fontSize });
+      this.addShape(text);
+      this.editText(text, true);
+      return;
+    }
+
     const hasPendingSunAssignment = this.router && typeof this.router.hasPendingSunAssignment === 'function'
       ? this.router.hasPendingSunAssignment()
       : false;
@@ -565,7 +656,7 @@ class KonvaPanel {
       return;
     }
 
-    this.transformer.nodes([]);
+    this.setSelection([]);
     const shape = this.createShape(this.router.state.tool, pos);
     if (!shape) return;
 
@@ -695,8 +786,7 @@ class KonvaPanel {
   onClick(evt) {
     if (this.router.state.tool !== 'pan') return;
     if (evt.target === this.stage) {
-      this.transformer.nodes([]);
-      this.layer.draw();
+      if (this.pressedEmpty) this.setSelection([]);
       this.forwardPointerEvent(evt, 'click');
     }
   }
@@ -710,7 +800,77 @@ class KonvaPanel {
 
     if (this.router.state.tool === 'pan' && evt.target === this.stage) {
       this.forwardPointerEvent(evt, 'dblclick');
+    } else if (this.router.state.tool === 'pan' && evt.target.getAttr('shapeType') === 'text') {
+      this.editText(evt.target);
     }
+  }
+
+  // Types into a text item in place: a textarea sits over it until the user clicks away
+  // (or presses Ctrl/Cmd+Enter) to keep the text, or Escape to drop the change.
+  editText(shape, isNew = false) {
+    if (this.textEditor) return;
+    const before = isNew ? null : this.serializeShape(shape);
+    const position = shape.getAbsolutePosition();
+    const area = document.createElement('textarea');
+    area.className = 'canvas-text-editor';
+    area.value = shape.text();
+    area.setAttribute('aria-label', 'Text on the canvas');
+    area.style.left = `${position.x}px`;
+    area.style.top = `${position.y}px`;
+    area.style.fontSize = `${shape.fontSize() * shape.getAbsoluteScale().x}px`;
+    area.style.color = shape.fill();
+    area.style.transform = `rotate(${shape.getAbsoluteRotation()}deg)`;
+    const fit = () => {
+      const lines = area.value.split('\n');
+      area.rows = lines.length;
+      area.cols = Math.max(6, ...lines.map((line) => line.length + 2));
+    };
+    fit();
+    this.setSelection([]);
+    shape.hide();
+    this.layer.batchDraw();
+    this.container.appendChild(area);
+    this.textEditor = area;
+
+    const finish = (keep) => {
+      if (this.textEditor !== area) return;
+      this.textEditor = null;
+      const text = keep ? area.value.trim() : (before ? before.text : '');
+      area.remove();
+      shape.show();
+      if (!text) {
+        if (isNew) {
+          this.removeShape(shape);
+          shape.destroy();
+        } else {
+          this.router.removeShapes(this, [shape]);
+        }
+      } else {
+        shape.text(text);
+        if (this.shouldTrackGeo()) this.captureGeoReference(shape);
+        if (this.isImagePanel()) this.captureImageLayerReference(shape);
+        if (isNew) {
+          this.router.recordAdd(this.key, shape);
+        } else if (text !== before.text) {
+          this.router.recordUpdate(this.key, shape, before, this.serializeShape(shape));
+        }
+      }
+      this.layer.batchDraw();
+      if (typeof updateLayersList === 'function') updateLayersList();
+      // The text tool places one text and hands back to Select, so the click that ends the
+      // typing does not start another text.
+      if (this.router.state.tool === 'text') selectTool('pan');
+      if (text) this.setSelection([shape]);
+    };
+    area.addEventListener('input', fit);
+    area.addEventListener('blur', () => finish(true));
+    area.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Escape') finish(false);
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) finish(true);
+    });
+    // After the press that created it has finished moving the focus.
+    setTimeout(() => area.focus(), 0);
   }
 
   startForwarding(evt, tool) {
@@ -772,9 +932,7 @@ class KonvaPanel {
   }
 
   clearSelection() {
-    this.transformer.nodes([]);
-    this.activeShape = null;
-    this.layer.batchDraw();
+    this.setSelection([]);
   }
 
   getActiveShape() {
@@ -1153,7 +1311,7 @@ class KonvaPanel {
   startPolygon(pos) {
     if (!this.pendingPolygon) {
       // Clear any active selection before starting polygon drawing
-      this.transformer.nodes([]);
+      this.setSelection([]);
       const style = this.styleAttributes();
       const line = new Konva.Line({
         ...style,
@@ -1199,7 +1357,7 @@ class KonvaPanel {
 
   startFreehand(pos) {
     // Clear any active selection before starting freehand drawing
-    this.transformer.nodes([]);
+    this.setSelection([]);
     const line = this.createShape('freehand', pos);
     if (!line) return;
     this.drawingShape = line;
@@ -1703,6 +1861,9 @@ class KonvaPanel {
       ];
     }
     if (type === 'text') {
+      // On the map a text is pinned by its corner and keeps its size on screen, like a label.
+      // On a photo it scales and turns with the photo.
+      if (this.isMapOverlay()) return [apply({ x: 0, y: 0 })];
       return [
         apply({ x: 0, y: 0 }),
         apply({ x: 1, y: 0 }),
@@ -1734,6 +1895,10 @@ class KonvaPanel {
       return;
     }
 
+    if (type === 'text' && (geometry.length < 3 || this.isMapOverlay())) {
+      shape.position(geometry[0]);
+      return;
+    }
     if (geometry.length < 3) return;
     const [origin, axisX, axisY] = geometry;
     const dx = axisX.x - origin.x;
@@ -1882,35 +2047,8 @@ class KonvaManager {
       });
       this.panels.set(def.key, panel);
 
-      const focusHandler = (event) => {
-        // Don't change focus if we're already on this panel
-        const isMapOverlay = def.key === 'map-overlay';
-        const currentPanel = this.router.activePanel;
-        const targetPanel = isMapOverlay ? this.router.desiredMapPanel() : def.key;
-        
-        // If we're already on the correct panel, don't trigger unnecessary state changes
-        if (currentPanel === targetPanel) {
-          return;
-        }
-        
-        // Check if the click is actually on a Konva element (starting to draw)
-        // If so, let the drawing handler deal with it, don't change focus
-        const isKonvaElement = event.target && (
-          event.target.classList.contains('konvajs-content') ||
-          event.target.tagName === 'CANVAS' && event.target.parentElement?.classList.contains('konvajs-content')
-        );
-        
-        // If clicking on Konva canvas with a drawing tool active, let the drawing start first
-        // The panel will be focused through the drawing event handlers
-        if (isKonvaElement && this.router.isDrawingTool && this.router.isDrawingTool()) {
-          return;
-        }
-        
-        if (isMapOverlay) {
-          this.router.focusMapPanel();
-        } else {
-          this.router.setActivePanel(def.key);
-        }
+      const focusHandler = () => {
+        if (this.router.activePanel !== def.key) this.router.setActivePanel(def.key);
       };
 
       // The map overlay host and its stage ignore the pointer while another panel is active,
@@ -1924,46 +2062,18 @@ class KonvaManager {
     });
   }
 
+  // The photo canvas always takes the pointer; the map canvas takes it in the Draw mode. With the
+  // Select tool a press on empty canvas is handed on to the photo view or the map underneath.
   applyPointerState() {
     const drawModeActive = typeof mapMode === 'undefined' || mapMode === 'draw';
     if (!drawModeActive) {
-      // Only cancel in-progress drawings on the map overlay, not the image panel
       const mapOverlayPanel = this.panels.get('map-overlay');
-      if (mapOverlayPanel && typeof mapOverlayPanel.cancelInProgressDrawing === 'function') {
-        mapOverlayPanel.cancelInProgressDrawing();
-      }
+      if (mapOverlayPanel) mapOverlayPanel.cancelInProgressDrawing();
     }
-
-    const isKonvaDrawingTool = this.router && typeof this.router.isDrawingTool === 'function'
-      && this.router.isDrawingTool(this.currentTool)
-      && (!this.router.usesGeoman || !this.router.usesGeoman(this.currentTool));
-
-    const isPanTool = this.currentTool === 'pan';
-
     this.panels.forEach((panel, panelKey) => {
-      let shouldEnable = false;
-
-      if (this.pointerOverride === 'all') {
-        shouldEnable = true;
-      } else if (this.pointerOverride === 'none') {
-        shouldEnable = false;
-      } else if (isKonvaDrawingTool) {
-        // CRITICAL: Konva drawing tools work on all panels regardless of map mode.
-        // Map overlay is only available when in draw mode.
-        shouldEnable = panelKey !== 'map-overlay' || drawModeActive;
-      } else if (!drawModeActive && panelKey !== 'image') {
-        // Non-drawing tools: when map is not in draw mode, only the image panel
-        // remains available. All map/3d panels are disabled.
-        shouldEnable = false;
-      } else {
-        shouldEnable = this.activePanel && panelKey === this.activePanel;
-
-        if (panelKey === 'map-overlay' && this.router && this.router.usesGeoman && this.router.usesGeoman(this.currentTool)) {
-          shouldEnable = false;
-        }
-      }
-
-      panel.setPointerEnabled(shouldEnable);
+      const on = this.pointerOverride === 'all'
+        || (this.pointerOverride !== 'none' && (panelKey === 'image' || drawModeActive));
+      panel.setPointerEnabled(on);
     });
   }
 
@@ -2084,45 +2194,7 @@ class DrawingRouter {
   }
 
   attachMapHandlers() {
-    if (!this.map || !this.map.pm) return;
-
-    this.map.on('pm:create', (e) => {
-      // H2: only track Geoman shapes when the drawing toolbar owns the map.
-      // Angles mode (and others) have their own pm:create handler in angles-mode.js;
-      // recording their layers here would pollute the shared undo stack.
-      if (typeof mapMode !== 'undefined' && mapMode !== 'draw') return;
-      const layer = e.layer;
-      
-      // Ensure layer is added to map (Leaflet Geoman should do this automatically,
-      // but we ensure it explicitly for reliability)
-      if (!this.map.hasLayer(layer)) {
-        layer.addTo(this.map);
-      }
-      
-      this.applyGeomanStyle(layer);
-      this.geomanLayers.add(layer);
-      if (window.drawingLayerRegistry && typeof window.drawingLayerRegistry.registerLeafletLayer === 'function') {
-        window.drawingLayerRegistry.registerLeafletLayer(layer);
-      }
-      this.recordCommand({
-        type: 'geoman-add',
-        layer,
-        undo: () => {
-          if (window.drawingLayerRegistry && typeof window.drawingLayerRegistry.unregisterLeafletLayer === 'function') {
-            window.drawingLayerRegistry.unregisterLeafletLayer(layer);
-          }
-          this.geomanLayers.delete(layer);
-          this.map.removeLayer(layer);
-        },
-        redo: () => {
-          layer.addTo(this.map);
-          this.geomanLayers.add(layer);
-          if (window.drawingLayerRegistry && typeof window.drawingLayerRegistry.registerLeafletLayer === 'function') {
-            window.drawingLayerRegistry.registerLeafletLayer(layer);
-          }
-        }
-      });
-    });
+    if (!this.map) return;
 
     let syncFrame = null;
     const syncOverlay = () => {
@@ -2140,14 +2212,27 @@ class DrawingRouter {
     });
   }
 
+  // Commands recorded in the same turn of the event loop (moving, restyling or deleting several
+  // selected items) undo and redo as one step.
   recordCommand(command) {
-    this.undoStack.push(command);
     if (typeof markProjectDirty === 'function') markProjectDirty();
-    // Limit stack size to prevent unlimited memory growth
-    if (this.undoStack.length > this.MAX_UNDO_STACK_SIZE) {
-      this.undoStack.shift(); // Remove oldest command
-    }
     this.redoStack = [];
+    const last = this.undoStack[this.undoStack.length - 1];
+    if (this._batchOpen && last) {
+      const parts = last.parts ? last.parts : [last];
+      parts.push(command);
+      this.undoStack[this.undoStack.length - 1] = {
+        type: 'batch',
+        parts,
+        undo: () => [...parts].reverse().forEach((part) => part.undo()),
+        redo: () => parts.forEach((part) => part.redo())
+      };
+      return;
+    }
+    this.undoStack.push(command);
+    if (this.undoStack.length > this.MAX_UNDO_STACK_SIZE) this.undoStack.shift();
+    this._batchOpen = true;
+    Promise.resolve().then(() => { this._batchOpen = false; });
   }
 
   recordAdd(panelKey, shape) {
@@ -2179,38 +2264,217 @@ class DrawingRouter {
   }
 
   setActivePanel(panelKey) {
-    if (panelKey === 'map-overlay' && this.usesGeoman()) {
-      panelKey = 'map';
-    }
-
-    if (panelKey === this.activePanel) {
-      if (panelKey === 'map') {
-        this.enableGeomanForCurrentTool();
-      }
-      this.konvaManager.updatePointerBehavior(this.state.tool);
-      return;
-    }
-
-    this.activePanel = panelKey;
-    if (panelKey === 'map') {
-      this.konvaManager.setActivePanel(null);
-      this.enableGeomanForCurrentTool();
-    } else {
-      this.disableGeomanDraw();
-      if (panelKey) {
-        this.konvaManager.setActivePanel(panelKey);
-      }
+    if (panelKey === 'map') panelKey = 'map-overlay';
+    if (panelKey !== this.activePanel) {
+      this.activePanel = panelKey;
+      if (panelKey) this.konvaManager.setActivePanel(panelKey);
     }
     this.konvaManager.updatePointerBehavior(this.state.tool);
   }
 
-  usesGeoman(tool = this.state.tool) {
-    return ['rect', 'polygon', 'circle', 'line'].includes(tool);
+  isDrawingTool(tool = this.state.tool) {
+    return ['rect', 'polygon', 'circle', 'line', 'ellipse', 'arrow', 'freehand', 'text'].includes(tool);
   }
 
-  isDrawingTool(tool = this.state.tool) {
-    // Returns true for ANY drawing tool (Geoman + Konva drawing tools)
-    return ['rect', 'polygon', 'circle', 'line', 'ellipse', 'arrow', 'freehand'].includes(tool);
+  /* ----- Selection: what the toolbar, the keyboard and the layers list act on ----- */
+
+  selection() {
+    for (const panel of this.konvaManager.panels.values()) {
+      const shapes = panel.selected();
+      if (shapes.length) return { panel, shapes };
+    }
+    return null;
+  }
+
+  handleSelectionChange() {
+    const sel = this.selection();
+    if (sel && typeof window.deselectImageLayer === 'function') window.deselectImageLayer();
+    if (sel && sel.shapes.length === 1) this.reflectStyle(sel.shapes[0]);
+    document.querySelectorAll('#selectionTools button').forEach((button) => { button.disabled = !sel; });
+    if (typeof updateLayersList === 'function') updateLayersList();
+  }
+
+  // The toolbar shows the style of the selected item, so changing one control changes only that.
+  reflectStyle(shape) {
+    const isText = shape.getAttr('shapeType') === 'text';
+    const color = isText ? shape.fill() : shape.stroke();
+    if (/^#[0-9a-f]{6}$/i.test(color || '')) {
+      this.state.color = color;
+      const picker = document.getElementById('colorPicker');
+      if (picker) picker.value = color;
+    }
+    if (!isText) {
+      this.state.lineWidth = shape.strokeWidth();
+      this.state.dashed = (shape.dash() || []).length > 0;
+      const alpha = /,\s*([\d.]+)\s*\)$/.exec(shape.fill() || '');
+      this.state.filled = !!alpha && Number(alpha[1]) > 0;
+      if (this.state.filled) {
+        this.state.fillOpacity = Number(alpha[1]);
+        const slider = document.getElementById('opacitySlider');
+        const label = document.getElementById('opacityLabel');
+        if (slider) slider.value = Math.round(this.state.fillOpacity * 100);
+        if (label) label.textContent = `${Math.round(this.state.fillOpacity * 100)}%`;
+      }
+    }
+    this.updateToolbarUI();
+  }
+
+  restyleSelection() {
+    const sel = this.selection();
+    if (!sel) return;
+    const style = sel.panel.styleAttributes();
+    sel.shapes.forEach((shape) => {
+      const before = sel.panel.serializeShape(shape);
+      if (shape.getAttr('shapeType') === 'text') shape.fill(this.state.color);
+      else shape.setAttrs(style);
+      sel.panel.refreshHit(shape);
+      const after = sel.panel.serializeShape(shape);
+      if (JSON.stringify(before) !== JSON.stringify(after)) this.recordUpdate(sel.panel.key, shape, before, after);
+    });
+    sel.panel.layer.batchDraw();
+  }
+
+  removeShapes(panel, shapes) {
+    shapes.forEach((shape) => {
+      this.recordCommand({
+        type: 'remove',
+        panelKey: panel.key,
+        shape,
+        undo: () => panel.addShape(shape),
+        redo: () => panel.removeShape(shape)
+      });
+      panel.removeShape(shape);
+    });
+  }
+
+  deleteSelection() {
+    const sel = this.selection();
+    if (sel) {
+      this.removeShapes(sel.panel, sel.shapes);
+      return true;
+    }
+    if (typeof selectedLayerId !== 'undefined' && selectedLayerId != null) {
+      removeLayer(selectedLayerId);
+      return true;
+    }
+    return false;
+  }
+
+  // Adds copies of saved shape states to a panel, a little down and to the right, and selects them.
+  insertCopies(panel, states) {
+    const offset = 16 / (panel.viewportTransform.scaleX || 1);
+    const copies = states.map((state) => {
+      const copy = { ...state, geoGeometry: null, geoPoints: null, geoPoint: null, anchorLayerId: null, anchorLocalGeometry: null };
+      if (copy.points) copy.points = copy.points.map((value) => value + offset);
+      else { copy.x += offset; copy.y += offset; }
+      const shape = panel.shapeFromState(copy);
+      panel.addShape(shape);
+      // addShape pinned the still-empty shape to the map; drop that so the real geometry is pinned.
+      shape.setAttr('geoGeometry', null);
+      panel.applyShapeState(shape, copy);
+      this.recordAdd(panel.key, shape);
+      return shape;
+    });
+    panel.setSelection(copies);
+    return copies;
+  }
+
+  duplicateSelection() {
+    const sel = this.selection();
+    if (!sel) return false;
+    this.insertCopies(sel.panel, sel.shapes.map((shape) => sel.panel.serializeShape(shape)));
+    return true;
+  }
+
+  copySelection() {
+    const sel = this.selection();
+    if (sel) this.clipboard = { panelKey: sel.panel.key, states: sel.shapes.map((shape) => sel.panel.serializeShape(shape)) };
+  }
+
+  pasteClipboard() {
+    if (!this.clipboard) return false;
+    const panel = this.konvaManager.getPanel(this.clipboard.panelKey);
+    this.clipboard.states = this.insertCopies(panel, this.clipboard.states).map((shape) => panel.serializeShape(shape));
+    return true;
+  }
+
+  reorderSelection(toFront) {
+    const sel = this.selection();
+    if (!sel) return;
+    const settle = () => {
+      sel.panel.transformer.moveToTop();
+      sel.panel.layer.batchDraw();
+      if (typeof updateLayersList === 'function') updateLayersList();
+    };
+    sel.shapes.forEach((shape) => {
+      const from = shape.zIndex();
+      if (toFront) shape.moveToTop(); else shape.moveToBottom();
+      const to = shape.zIndex();
+      this.recordCommand({
+        type: 'order',
+        shape,
+        undo: () => { shape.zIndex(from); settle(); },
+        redo: () => { shape.zIndex(to); settle(); }
+      });
+    });
+    settle();
+  }
+
+  nudgeSelection(dx, dy) {
+    const sel = this.selection();
+    if (!sel) return false;
+    const scale = sel.panel.viewportTransform.scaleX || 1;
+    sel.shapes.forEach((shape) => {
+      const before = sel.panel.serializeShape(shape);
+      shape.move({ x: dx / scale, y: dy / scale });
+      sel.panel.settleShape(shape);
+      this.recordUpdate(sel.panel.key, shape, before, sel.panel.serializeShape(shape));
+    });
+    sel.panel.transformer.forceUpdate();
+    sel.panel.layer.draw();
+    return true;
+  }
+
+  handleKey(evt) {
+    const target = evt.target;
+    if (target && target.closest && target.closest('input, textarea, select, [contenteditable], [role=separator]')) return;
+    if (document.querySelector('dialog[open]')) return;
+    const mod = evt.metaKey || evt.ctrlKey;
+    const key = evt.key.length === 1 ? evt.key.toLowerCase() : evt.key;
+    const step = evt.shiftKey ? 10 : 1;
+    const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const tools = { v: 'pan', r: 'rect', c: 'circle', e: 'ellipse', l: 'line', a: 'arrow', g: 'polygon', p: 'freehand', t: 'text', n: 'note' };
+    let handled = true;
+    if (mod && key === 'z') {
+      if (evt.shiftKey) this.redo(); else this.undo();
+    } else if (mod && key === 'y') {
+      this.redo();
+    } else if (mod && key === 'd') {
+      handled = this.duplicateSelection();
+    } else if (mod && key === 'c') {
+      this.copySelection();
+      handled = false;
+    } else if (mod || evt.altKey) {
+      handled = false;
+    } else if (key === 'Delete' || key === 'Backspace') {
+      handled = this.deleteSelection();
+    } else if (key === 'Escape') {
+      this.konvaManager.cancelInProgressDrawings();
+      this.konvaManager.clearSelections();
+      if (typeof window.deselectImageLayer === 'function') window.deselectImageLayer();
+      if (this.state.tool !== 'pan') selectTool('pan');
+    } else if (arrows[key]) {
+      handled = this.nudgeSelection(...arrows[key]);
+    } else if (tools[key]) {
+      selectTool(tools[key]);
+    } else {
+      handled = false;
+    }
+    if (handled) {
+      // Also keeps the key from the map, which would pan on the arrow keys.
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
   }
 
   setupKeyboardHandlers() {
@@ -2224,6 +2488,19 @@ class DrawingRouter {
     window.addEventListener('keydown', (evt) => {
       if (evt.key === 'Shift') {
         updateShift(true);
+      }
+      this.handleKey(evt);
+    }, true);
+
+    // Pasting puts an image from the clipboard on the photo canvas, or else the shapes last copied here.
+    document.addEventListener('paste', (evt) => {
+      if (evt.target && evt.target.closest && evt.target.closest('input, textarea, select, [contenteditable]')) return;
+      const files = Array.from((evt.clipboardData && evt.clipboardData.files) || []).filter((file) => file.type.startsWith('image/'));
+      if (files.length && typeof addImageFiles === 'function') {
+        evt.preventDefault();
+        addImageFiles(files);
+      } else if (this.pasteClipboard()) {
+        evt.preventDefault();
       }
     });
 
@@ -2243,95 +2520,6 @@ class DrawingRouter {
 
   isShiftPressed() {
     return !!this.modifiers.shift;
-  }
-
-  desiredMapPanel(tool = this.state.tool) {
-    return this.usesGeoman(tool) ? 'map' : 'map-overlay';
-  }
-
-  focusMapPanel() {
-    const desired = this.desiredMapPanel();
-    if (this.activePanel === desired) return;
-    this.setActivePanel(desired);
-  }
-
-  enableGeomanForCurrentTool() {
-    if (!this.map || !this.map.pm) return;
-
-    if (this.state.tool === 'pan' || this.state.tool === 'note') {
-      this.map.pm.disableDraw();
-      return;
-    }
-
-    const toolMap = {
-      rect: 'Rectangle',
-      polygon: 'Polygon',
-      circle: 'Circle',
-      line: 'Line'
-    };
-
-    const geomanTool = toolMap[this.state.tool];
-    if (!geomanTool) {
-      this.map.pm.disableDraw();
-      return;
-    }
-
-    if (!this.ensureGeomanDrawHandler(geomanTool)) {
-      console.warn(`Geoman draw handler for ${geomanTool} is unavailable.`);
-      this.map.pm.disableDraw();
-      return;
-    }
-
-    this.map.pm.disableDraw();
-    this.map.pm.setPathOptions(this.geomanOptions());
-    this.map.pm.enableDraw(geomanTool, {
-      finishOnDoubleClick: geomanTool === 'Polygon',
-      snappable: true,
-      snapDistance: 20
-    });
-  }
-
-  ensureGeomanDrawHandler(tool) {
-    if (!this.map || !this.map.pm) return false;
-    if (this.map.pm.Draw && this.map.pm.Draw[tool]) return true;
-    if (!window.L || !L.PM || !L.PM.Draw || !L.PM.Draw[tool]) {
-      return false;
-    }
-    this.map.pm.Draw = this.map.pm.Draw || {};
-    this.map.pm.Draw[tool] = new L.PM.Draw[tool](this.map);
-    return !!this.map.pm.Draw[tool];
-  }
-
-  applyGeomanStyle(layer) {
-    const opts = this.geomanOptions();
-    if (layer.setStyle) {
-      layer.setStyle({
-        color: opts.color,
-        weight: opts.weight,
-        dashArray: opts.dashArray,
-        fill: opts.fill,
-        fillColor: opts.fillColor,
-        fillOpacity: opts.fillOpacity
-      });
-    }
-  }
-
-  geomanOptions() {
-    const fill = this.state.filled;
-    return {
-      color: this.state.color,
-      weight: this.state.lineWidth,
-      dashArray: this.state.dashed ? [12, 6] : undefined,
-      fill,
-      fillColor: this.state.color,
-      fillOpacity: fill ? this.state.fillOpacity : 0
-    };
-  }
-
-  disableGeomanDraw() {
-    if (this.map && this.map.pm) {
-      this.map.pm.disableDraw();
-    }
   }
 
   selectTool(tool) {
@@ -2357,18 +2545,13 @@ class DrawingRouter {
       }
     }
     
-    if (this.activePanel === 'map' || this.activePanel === 'map-overlay') {
-      const desiredPanel = this.desiredMapPanel(tool);
-      if (desiredPanel !== this.activePanel) {
-        this.setActivePanel(desiredPanel);
-      } else if (desiredPanel === 'map') {
-        this.enableGeomanForCurrentTool();
-      }
-    }
+    // Shapes move only with the Select tool, so a drawing started on top of one does not drag it.
+    this.konvaManager.panels.forEach((panel) => {
+      panel.shapes.forEach((shape) => shape.draggable(tool === 'pan'));
+    });
 
     const drawModeActive = typeof mapMode === 'undefined' || mapMode === 'draw';
     if (!drawModeActive) {
-      this.disableGeomanDraw();
       // Don't clear the active panel if the user is working in the image panel —
       // the image panel is independent of the map mode.
       if (this.konvaManager.activePanel !== 'image') {
@@ -2384,40 +2567,30 @@ class DrawingRouter {
 
   selectColor(color) {
     this.state.color = color;
-    if (this.activePanel === 'map') {
-      this.enableGeomanForCurrentTool();
-    }
+    this.restyleSelection();
   }
 
   toggleDashed() {
     this.state.dashed = !this.state.dashed;
-    if (this.activePanel === 'map') {
-      this.enableGeomanForCurrentTool();
-    }
+    this.restyleSelection();
   }
 
   toggleFill() {
     this.state.filled = !this.state.filled;
-    if (this.activePanel === 'map') {
-      this.enableGeomanForCurrentTool();
-    }
+    this.restyleSelection();
     this.updateToolbarUI();
   }
 
-  setFillOpacity(value) {
+  setFillOpacity(value, apply = false) {
     this.state.fillOpacity = Math.max(0, Math.min(value / 100, 1));
-    if (this.activePanel === 'map') {
-      this.enableGeomanForCurrentTool();
-    }
+    if (apply) this.restyleSelection();
     const label = document.getElementById('opacityLabel');
     if (label) label.textContent = `${Math.round(this.state.fillOpacity * 100)}%`;
   }
 
   setLineWidth(width) {
     this.state.lineWidth = width;
-    if (this.activePanel === 'map') {
-      this.enableGeomanForCurrentTool();
-    }
+    this.restyleSelection();
     this.updateToolbarUI();
   }
 
@@ -2802,6 +2975,7 @@ class DrawingRouter {
     if (typeof command.undo === 'function') {
       command.undo();
     }
+    if (typeof markProjectDirty === 'function') markProjectDirty();
     this.redoStack.push(command);
   }
 
@@ -2811,6 +2985,7 @@ class DrawingRouter {
     if (typeof command.redo === 'function') {
       command.redo();
     }
+    if (typeof markProjectDirty === 'function') markProjectDirty();
     this.undoStack.push(command);
     // Limit stack size to prevent unlimited memory growth
     if (this.undoStack.length > this.MAX_UNDO_STACK_SIZE) {
@@ -2945,9 +3120,9 @@ function toggleFill() {
   drawingRouter.toggleFill();
 }
 
-function updateFillOpacity(value) {
+function updateFillOpacity(value, apply = false) {
   const numeric = Number(value);
-  drawingRouter.setFillOpacity(numeric);
+  drawingRouter.setFillOpacity(numeric, apply);
   const slider = document.getElementById('opacitySlider');
   if (slider && slider.value !== String(numeric)) {
     slider.value = numeric;
@@ -3034,6 +3209,9 @@ window.undoLast = undoLast;
 window.redoLast = redoLast;
 window.clearAll = clearAll;
 window.resizeMapCanvas = resizeMapCanvas;
+window.duplicateSelection = () => drawingRouter.duplicateSelection();
+window.deleteSelection = () => drawingRouter.deleteSelection();
+window.reorderSelection = (toFront) => drawingRouter.reorderSelection(toFront);
 window.setSunMeasurementRole = setSunMeasurementRole;
 window.clearSunMeasurements = clearSunMeasurements;
 window.calculateSunElevation = calculateSunElevation;

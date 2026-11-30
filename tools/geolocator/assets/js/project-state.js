@@ -4,7 +4,12 @@
   const MAX_PROJECT_IMAGE_PIXELS = 60000000;
   const MAX_PROJECT_SINGLE_IMAGE_BYTES = 25 * 1024 * 1024;
   const MAX_PROJECT_SINGLE_IMAGE_PIXELS = 40000000;
-  let projectDirty = false;
+  // Work is kept in this browser (IndexedDB) a moment after every change and brought back when
+  // the page opens again. `unsaved` is true only while a change has not reached that copy yet.
+  let unsaved = false;
+  let restoring = true;
+  let autosaveTimer = null;
+  let changeCount = 0;
 
   function projectId() {
     return typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -63,7 +68,7 @@
     const drawings = [];
     if (!window.drawingRouter || !drawingRouter.konvaManager) return drawings;
     drawingRouter.konvaManager.panels.forEach((panel, panelKey) => {
-      panel.shapes.forEach((shape) => {
+      panel.orderedShapes().forEach((shape) => {
         let state = panel.serializeShape(shape);
         if (state && Array.isArray(state.geoGeometry) && state.geoGeometry.length) {
           const shift = turnsToward(state.geoGeometry[0][1], refLng);
@@ -131,6 +136,7 @@
         y: layer.y,
         opacity: layer.opacity,
         visible: layer.visible,
+        locked: !!layer.locked,
         scale: layer.scale,
         rotation: layer.rotation || 0
       })),
@@ -152,27 +158,7 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    if (!backup) projectDirty = false;
     showToast(backup ? 'A backup of the current project was downloaded before opening the other one.' : 'The project file was downloaded. It contains your photos, so store it as carefully as the photos themselves.', { type: 'success' });
-  }
-
-  function createShape(state) {
-    const common = {
-      stroke: state.stroke,
-      strokeWidth: state.strokeWidth,
-      dash: state.dash || [],
-      fill: state.fill,
-      shapeType: state.type
-    };
-    if (state.type === 'rect') return new Konva.Rect({ ...common });
-    if (state.type === 'ellipse') return new Konva.Ellipse({ ...common });
-    if (state.type === 'circle') return new Konva.Circle({ ...common });
-    if (state.type === 'arrow') return new Konva.Arrow({ ...common, pointerLength: 14, pointerWidth: 14 });
-    if (['line', 'polygon', 'freehand'].includes(state.type)) {
-      return new Konva.Line({ ...common, closed: state.type === 'polygon', lineCap: 'round', lineJoin: 'round' });
-    }
-    if (state.type === 'text') return new Konva.Text({ ...common });
-    return null;
   }
 
   function decodeImageLayer(data) {
@@ -192,6 +178,7 @@
           y: Number(data.y) || 0,
           opacity: Number.isFinite(Number(data.opacity)) ? Number(data.opacity) : 1,
           visible: data.visible !== false,
+          locked: data.locked === true,
           scale: Math.max(0.1, Math.min(3, Number(data.scale) || 1)),
           rotation: Number(data.rotation) || 0
         });
@@ -237,7 +224,7 @@
     items.forEach((item) => {
       const panel = drawingRouter.konvaManager.getPanel(item.panelKey);
       if (!panel) return;
-      const shape = createShape(item.state);
+      const shape = panel.shapeFromState(item.state);
       if (!shape) return;
       shape.setAttr('projectId', item.id || projectId());
       if (item.label) shape.setAttr('layerLabel', item.label);
@@ -377,7 +364,7 @@
       decoded.push(layer);
     }
     const previous = rollback ? buildProject() : null;
-    const wasDirty = projectDirty;
+    restoring = true;
     try {
       clearCurrentProject();
       imageLayers = decoded;
@@ -409,19 +396,20 @@
 
       drawingRouter.undoStack = [];
       drawingRouter.redoStack = [];
-      projectDirty = false;
       if (rollback) showToast(`The project was opened with ${project.images.length} photos and ${project.drawings.length + project.mapDrawings.length} drawings.`, { type: 'success' });
     } catch (error) {
       if (previous) {
         try {
           await applyProject(previous, false);
-          projectDirty = wasDirty;
         } catch (restoreError) {
           console.error('Project rollback failed:', restoreError);
         }
       }
       throw error;
+    } finally {
+      restoring = false;
     }
+    if (rollback) markProjectDirty();
   }
 
   async function loadProjectFile(input) {
@@ -444,18 +432,79 @@
     }
   }
 
+  function autosaveStore(mode, run) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('geolocator', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('autosave');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('autosave', mode);
+        const request = run(tx.objectStore('autosave'));
+        tx.oncomplete = () => { open.result.close(); resolve(request.result); };
+        tx.onerror = tx.onabort = () => { open.result.close(); reject(tx.error); };
+      };
+    });
+  }
+
+  // ponytail: writes the whole project, photos included, on each save; split photos into their
+  // own records if saving ever feels slow with many large photos.
+  async function autosaveNow() {
+    autosaveTimer = null;
+    if (restoring) return;
+    const count = changeCount;
+    try {
+      await autosaveStore('readwrite', (store) => store.put(buildProject(), 'current'));
+      if (count === changeCount) unsaved = false;
+    } catch (error) {
+      console.warn('Autosave failed; use Save project to keep your work.', error);
+    }
+  }
+
+  function scheduleAutosave() {
+    if (restoring) return;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(autosaveNow, 800);
+  }
+
   function markProjectDirty() {
-    projectDirty = true;
+    if (restoring) return;
+    unsaved = true;
+    changeCount++;
+    scheduleAutosave();
+  }
+
+  async function restoreAutosave() {
+    try {
+      const saved = await autosaveStore('readonly', (store) => store.get('current'));
+      if (saved) await applyProject(saved, false);
+    } catch (error) {
+      console.warn('The work kept in this browser could not be restored.', error);
+    }
+    restoring = false;
+  }
+
+  async function newProject() {
+    const ok = await confirmAction('Start a new project? The photos, drawings and notes kept in this browser are removed. Save the project first if you want to keep them.', 'Start new');
+    if (!ok) return;
+    const center = map.getCenter();
+    await applyProject({ format: 'geolocator-project', version: PROJECT_VERSION, images: [], drawings: [], mapDrawings: [], notes: [], map: { center: [center.lat, wrapLng(center.lng)], zoom: map.getZoom() } }, false);
+    markProjectDirty();
   }
 
   window.addEventListener('beforeunload', (event) => {
-    if (!projectDirty) return;
+    if (!unsaved) return;
     event.preventDefault();
     event.returnValue = '';
   });
 
+  // The map view is part of the project, so moving the map saves too.
+  map.on('moveend', scheduleAutosave);
+  // This script loads last, so the drawing canvases already exist when this runs.
+  document.addEventListener('DOMContentLoaded', restoreAutosave);
+
+  window.newProject = newProject;
   window.downloadProject = downloadProject;
   window.loadProjectFile = loadProjectFile;
   window.markProjectDirty = markProjectDirty;
-  window.GeolocatorProject = { build: buildProject, apply: applyProject, validate: validateProject, wrapFeature };
+  window.GeolocatorProject = { build: buildProject, apply: applyProject, validate: validateProject, wrapFeature, saveNow: autosaveNow };
 })();

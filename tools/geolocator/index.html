@@ -24,9 +24,9 @@
   <script src="assets/vendor/suncalc/suncalc.js"></script>
 
   <link rel="stylesheet" href="../shared/toolkit.css"/>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261129.8"/>
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261130.1"/>
 
-  <script src="assets/js/icons.js?v=20261129.1"></script>
+  <script src="assets/js/icons.js?v=20261130.1"></script>
 </head>
 <body>
   <div class="app">
@@ -49,6 +49,7 @@
         <button type="button" id="anglesMode" onclick="setMapMode('angles')" aria-pressed="false">Road angles</button>
       </nav>
       <div class="sp"></div>
+      <button class="btn sm" type="button" onclick="newProject()">New project</button>
       <button class="btn sm" type="button" onclick="document.getElementById('projectUpload').click()">Open project</button>
       <input id="projectUpload" type="file" accept="application/json,.json" hidden onchange="loadProjectFile(this)"/>
       <button class="btn sm" type="button" onclick="downloadProject()">Save project</button>
@@ -68,7 +69,7 @@
             <li><button type="button" class="lnk" onclick="startTask('angles')">Road angles</button><span class="hint">Finds junctions where roads meet at the angle you see in the photo.</span></li>
             <li><button type="button" class="lnk" onclick="startTask('draw')">Draw</button><span class="hint">Marks areas, sight lines and notes on the map, using the same tools as on the photo.</span></li>
           </ol>
-          <p class="hint">Your photos and drawings stay in this browser and are kept only if you save a project. The map fetches tiles and search results from public servers, which Help lists. You can hide this panel with the button at the top left to give the map more room.</p>
+          <p class="hint">Your photos and drawings stay in this browser, which keeps them between visits. Save a project to keep a copy in a file. The map fetches tiles and search results from public servers, which Help lists. You can hide this panel with the button at the top left to give the map more room.</p>
         </section>
 
         <section class="mode-panel" id="placesControls" hidden>
@@ -119,8 +120,9 @@
 
         <section class="mode-panel" id="drawControls" hidden>
           <h2>Draw on the map</h2>
-          <p class="hint">While this mode is on, the drawing tools under the photo also work on the map. Click the map or the photo to choose which one you draw on.</p>
-          <p class="hint">Rectangles, polygons and circles are drawn by the map itself, and you can move or reshape them with the buttons at the top right of the map. Lines, arrows, freehand strokes and notes follow the map as you pan and zoom.</p>
+          <p class="hint">While this mode is on, the map is a canvas: the tools under the photo draw shapes, lines, arrows, freehand strokes, text and notes on it, wherever you use them.</p>
+          <p class="hint">Everything you put on the map is pinned to its place on the ground. It stays there as you pan, zoom and switch modes, and it is still there when you open this page again.</p>
+          <p class="hint">With the Select tool, click an item to select it, drag it to move it, and use its handles to resize or turn it. Shift-click selects several. The colour and line controls change what is selected, Delete removes it, and Ctrl or Cmd+D duplicates it.</p>
           <p class="hint">The grid button on the map draws square cells of a chosen size on the ground.</p>
         </section>
 
@@ -317,15 +319,16 @@
 
           <div class="toolbar" role="toolbar" aria-label="Drawing tools">
             <div class="seg tools">
-              <button class="tool-btn" type="button" data-tool="pan" onclick="selectTool('pan')" title="Move the view and select or move what is drawn" aria-label="Pan and select"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v14M2 9h14M9 2 7 4m2-2 2 2M9 16l-2-2m2 2 2-2M2 9l2-2M2 9l2 2m12-2-2-2m2 2-2 2"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="rect" onclick="selectTool('rect')" title="Rectangle" aria-label="Rectangle"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="12" height="9" rx="0.5"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="circle" onclick="selectTool('circle')" title="Circle" aria-label="Circle"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="ellipse" onclick="selectTool('ellipse')" title="Ellipse" aria-label="Ellipse"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="9" rx="7" ry="4.5"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="line" onclick="selectTool('line')" title="Line" aria-label="Line"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15 15 3"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="arrow" onclick="selectTool('arrow')" title="Arrow" aria-label="Arrow"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15 15 3m0 0H9m6 0v6"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="polygon" onclick="selectTool('polygon')" title="Polygon: click each corner, double-click to finish" aria-label="Polygon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5 15.5 7 13 15H5L2.5 7z"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="freehand" onclick="selectTool('freehand')" title="Freehand" aria-label="Freehand"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12c2-5 4-6 5-3s2.5 4 4 1 2-5 4-4"/></svg></button>
-              <button class="tool-btn" type="button" data-tool="note" onclick="selectTool('note')" title="Note: click to place a text note" aria-label="Note"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3h11v8l-4 4h-7z"/><path d="M10.5 15v-4h4"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="pan" onclick="selectTool('pan')" title="Select: click an item to select it, drag it to move it, drag empty space to move the view (V)" aria-label="Select and move"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v14M2 9h14M9 2 7 4m2-2 2 2M9 16l-2-2m2 2 2-2M2 9l2-2M2 9l2 2m12-2-2-2m2 2-2 2"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="rect" onclick="selectTool('rect')" title="Rectangle (R)" aria-label="Rectangle"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="12" height="9" rx="0.5"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="circle" onclick="selectTool('circle')" title="Circle (C)" aria-label="Circle"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="ellipse" onclick="selectTool('ellipse')" title="Ellipse (E)" aria-label="Ellipse"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="9" rx="7" ry="4.5"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="line" onclick="selectTool('line')" title="Line (L)" aria-label="Line"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15 15 3"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="arrow" onclick="selectTool('arrow')" title="Arrow (A)" aria-label="Arrow"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15 15 3m0 0H9m6 0v6"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="polygon" onclick="selectTool('polygon')" title="Polygon: click each corner, double-click to finish (G)" aria-label="Polygon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5 15.5 7 13 15H5L2.5 7z"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="freehand" onclick="selectTool('freehand')" title="Freehand (P)" aria-label="Freehand"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12c2-5 4-6 5-3s2.5 4 4 1 2-5 4-4"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="text" onclick="selectTool('text')" title="Text: click where the text should go and type (T)" aria-label="Text"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5V3.5h10V5M9 3.5v11M7 14.5h4"/></svg></button>
+              <button class="tool-btn" type="button" data-tool="note" onclick="selectTool('note')" title="Note: click to place a sticky note (N)" aria-label="Note"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3h11v8l-4 4h-7z"/><path d="M10.5 15v-4h4"/></svg></button>
             </div>
             <span class="draw-target" id="drawTarget" aria-live="polite">Draws on the photo</span>
             <div class="tb-group">
@@ -334,13 +337,19 @@
               <button class="btn sm" type="button" onclick="redoLast()">Redo</button>
               <button class="btn sm" type="button" onclick="clearAll()">Clear drawings</button>
             </div>
+            <div class="tb-group" id="selectionTools" role="group" aria-label="Selected drawings">
+              <button class="btn sm" type="button" disabled onclick="duplicateSelection()" title="Duplicate what is selected (Ctrl or Cmd+D)">Duplicate</button>
+              <button class="btn sm" type="button" disabled onclick="reorderSelection(true)" title="Bring what is selected in front of the other drawings">To front</button>
+              <button class="btn sm" type="button" disabled onclick="reorderSelection(false)" title="Send what is selected behind the other drawings">To back</button>
+              <button class="btn sm" type="button" disabled onclick="deleteSelection()" title="Delete what is selected (Delete or Backspace)">Delete</button>
+            </div>
             <details class="tb-more">
               <summary class="lnk">More options</summary>
               <div class="tb-group">
                 <button class="btn sm style-toggle" type="button" id="solidToggle" onclick="toggleLineStyle()">Solid</button>
                 <button class="btn sm style-toggle" type="button" id="fillToggle" onclick="toggleFill()">Fill</button>
                 <label class="inline">Fill opacity
-                  <input type="range" id="opacitySlider" min="0" max="100" value="20" oninput="updateFillOpacity(this.value)"/>
+                  <input type="range" id="opacitySlider" min="0" max="100" value="20" oninput="updateFillOpacity(this.value)" onchange="updateFillOpacity(this.value, true)"/>
                   <span id="opacityLabel">20%</span>
                 </label>
                 <span class="inline">Line width</span>
@@ -357,7 +366,10 @@
 
           <details class="layers-panel" id="layersPanel" open>
             <summary class="lnk">Layers</summary>
-            <button class="btn sm layers-add" type="button" onclick="document.getElementById('imageUpload').click()">Add photos</button>
+            <span class="layers-add">
+              <button class="btn sm" type="button" onclick="openStitch()" title="Join overlapping photos taken from one spot into a panorama">Stitch photos</button>
+              <button class="btn sm" type="button" onclick="document.getElementById('imageUpload').click()">Add photos</button>
+            </span>
             <div class="layers-list" id="layersList">
               <p class="no-layers hint">Photos and drawings will be listed here.</p>
             </div>
@@ -392,20 +404,39 @@
     <h3>The modes</h3>
     <p><b>Places</b> lists every feature OpenStreetMap has tagged around a point. It is only as complete as the local mapping, which is thin in many places investigators care about.</p>
     <p><b>Street level</b> opens Google Street View at the point you click, inside the map panel, once you add a Maps Embed API key, and lists open Panoramax photos taken nearby. Without a key, it links to the same point in Google Maps.</p>
-    <p><b>Draw</b> lets the drawing tools under the photo work on the map as well, so you can mark sight lines, areas and notes over the terrain. Each tool draws wherever you use it, on the map or on the photo. On the map, rectangles, polygons, circles and lines are placed with clicks, and the buttons at the top right of the map move and reshape them.</p>
+    <p><b>Draw</b> turns the map into a canvas for the drawing tools under the photo, so you can mark sight lines, areas, text and notes over the terrain. Each tool draws wherever you use it, on the map or on the photo. Everything on the map is pinned to its place on the ground and stays visible in the other modes.</p>
     <p><b>Sun</b> computes where the sun was for a place, date and time, and works backwards from a shadow bearing to the times that fit. The time zone offset is a guess from longitude until you correct it.</p>
     <p><b>Line of sight</b> gives the distance and bearing between two points, draws the terrain profile between them, says whether the bare terrain blocks the view at the eye height you set, and opens a 3D view with terrain and buildings. The elevation model is coarse, so treat the verdict as a first check.</p>
     <p><b>Road angles</b> finds junctions where roads meet at a chosen angle inside an area you draw. Bends inside one road can show up as false matches.</p>
 
     <h3>Working with the photo</h3>
-    <p>Add photos with the button or by dropping them on the right-hand panel. Each new photo is scaled to fit the panel. Scroll to zoom, hold Shift and scroll or use the Pan tool to move, and double-click to reset the view. Select a photo in the Layers list, or click it on the canvas, to set its opacity, scale and rotation, which is useful for laying a protractor or one photo over another. Clear drawings and removing a photo both ask first, because neither can be undone.</p>
+    <p>Add photos with the button or by dropping them on the right-hand panel. Each new photo is scaled to fit the panel. Scroll to zoom, hold Shift and scroll or use the Pan tool to move, and double-click to reset the view. Select a photo in the Layers list, or click it on the canvas, to set its opacity, scale and rotation, which is useful for laying a protractor or one photo over another. Drag the round handle above a selected photo to turn it, and lock a photo in the Layers list so it cannot be moved by accident. You can also paste an image from the clipboard. Stitch photos, next to Add photos, joins photos taken from one spot while turning the camera into one panorama whose width is bearing, shows how well each pair lined up before you add it, and can download a record of how it was made; it is a derived image, so keep the originals. Clear drawings and removing a photo both ask first, because neither can be undone.</p>
+
+    <h3>Drawing and writing</h3>
+    <p>The tools under the photo draw shapes, lines, arrows, freehand strokes, text and sticky notes. With the Select tool, click an item to select it, drag it to move it, and use its handles to resize or turn it; Shift-click selects several. While something is selected, the colour, line and fill controls change it, and Duplicate, To front, To back and Delete act on it. Double-click a text to edit it. Keyboard: Delete removes the selection, Ctrl or Cmd+Z undoes, Ctrl or Cmd+D duplicates, Ctrl or Cmd+C and V copy and paste, the arrow keys nudge, Escape goes back to Select, and each tool has a letter shown when you hover over it.</p>
 
     <h3>Saving</h3>
-    <p>Save project writes one file with your photos, drawings, notes and map position. Open project restores it. Before opening another project, the tool downloads a backup of the current one.</p>
+    <p>Your work is kept in this browser as you go, so it is still here when you open the page again on this computer. New project clears it. Save project writes one file with your photos, drawings, notes and map position, to keep a copy or move it to another computer, and Open project restores it. Before opening another project, the tool downloads a backup of the current one.</p>
 
     <h3>Known limits</h3>
     <p>Public Overpass servers are often busy; if all of them fail, wait a minute and try again. Panoramax coverage is uneven. The sun estimate from the photo is rough. Firefox works, but the 3D view runs best in Chrome, Edge or Safari.</p>
     <p>Report problems at <a class="lnk" href="https://github.com/kolenyo2099/geolocator" target="_blank" rel="noopener">github.com/kolenyo2099/geolocator</a>.</p>
+  </dialog>
+
+  <dialog class="help stitch" id="stitchDialog" aria-labelledby="stitchTitle">
+    <div class="help-head">
+      <h2 id="stitchTitle">Stitch a panorama</h2>
+      <button class="btn sm" type="button" onclick="closeStitch()">Close</button>
+    </div>
+    <p>Tick two to six photos taken from one spot while turning the camera, in order from left to right. Neighbouring photos should overlap by about a third. Everything runs in this browser; the first stitch loads a 10 MB image library from this site.</p>
+    <ol class="stitch-list" id="stitchList"></ol>
+    <p class="hint stitch-status" id="stitchStatus" aria-live="polite"></p>
+    <div class="stitch-result" id="stitchResult" hidden></div>
+    <div class="row end">
+      <button class="btn" type="button" id="stitchRecord" hidden>Download the record</button>
+      <button class="btn pri" type="button" id="stitchAdd" hidden>Add to layers</button>
+      <button class="btn pri" type="button" id="stitchRun" disabled>Stitch</button>
+    </div>
   </dialog>
 
   <dialog class="confirm" id="confirmDialog" aria-labelledby="confirmText">
@@ -416,20 +447,21 @@
     </div>
   </dialog>
 
-  <script src="assets/js/ui-feedback.js?v=20261129.1"></script>
-  <script src="assets/js/asset-loader.js?v=20261129.2"></script>
-  <script src="assets/js/map-setup.js?v=20261129.6"></script>
-  <script src="assets/js/grid-overlay.js?v=20261129.1"></script>
-  <script src="assets/js/angles-mode.js?v=20261129.1"></script>
-  <script src="assets/js/places-mode.js?v=20261129.7"></script>
-  <script src="assets/js/resizer.js?v=20261129.1"></script>
-  <script src="assets/js/image-layers.js?v=20261129.6"></script>
-  <script src="assets/js/sticky-notes.js?v=20261129.1"></script>
-  <script src="assets/js/drawing-tools.js?v=20261129.6"></script>
-  <script src="assets/js/image-zoom-pan.js?v=20261129.3"></script>
-  <script src="assets/js/line-of-sight.js?v=20261129.2"></script>
-  <script src="assets/js/street-view.js?v=20261129.7"></script>
-  <script src="assets/js/sun-position.js?v=20261129.1"></script>
-  <script src="assets/js/project-state.js?v=20261129.6"></script>
+  <script src="assets/js/ui-feedback.js?v=20261130.1"></script>
+  <script src="assets/js/asset-loader.js?v=20261130.1"></script>
+  <script src="assets/js/map-setup.js?v=20261130.1"></script>
+  <script src="assets/js/grid-overlay.js?v=20261130.1"></script>
+  <script src="assets/js/angles-mode.js?v=20261130.1"></script>
+  <script src="assets/js/places-mode.js?v=20261130.1"></script>
+  <script src="assets/js/resizer.js?v=20261130.1"></script>
+  <script src="assets/js/image-layers.js?v=20261130.1"></script>
+  <script src="assets/js/sticky-notes.js?v=20261130.1"></script>
+  <script src="assets/js/drawing-tools.js?v=20261130.1"></script>
+  <script src="assets/js/image-zoom-pan.js?v=20261130.1"></script>
+  <script src="assets/js/line-of-sight.js?v=20261130.1"></script>
+  <script src="assets/js/street-view.js?v=20261130.1"></script>
+  <script src="assets/js/sun-position.js?v=20261130.1"></script>
+  <script src="assets/js/stitch.js?v=20261130.1"></script>
+  <script src="assets/js/project-state.js?v=20261130.1"></script>
 </body>
 </html>

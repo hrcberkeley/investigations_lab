@@ -13,9 +13,10 @@ The application no longer pulls critical JavaScript and CSS bundles from CDNs. T
 | Leaflet MarkerCluster 1.5.3 | `assets/vendor/leaflet-markercluster/*` | https://unpkg.com/leaflet.markercluster@1.5.3/dist/ |
 | MapLibre GL JS 6.17.0 (BSD-3-Clause) | `assets/vendor/maplibre-gl/maplibre-gl.mjs`, `maplibre-gl-worker.mjs`, `maplibre-gl.css`, `LICENSE.txt` | https://cdn.jsdelivr.net/npm/maplibre-gl@6.17.0/dist/ |
 | Konva 9.x | `assets/vendor/konva/konva.min.js` | https://unpkg.com/konva@9/ |
+| OpenCV.js 4.10.0 (Apache-2.0), SHA-256 `e9aa9515…ea724` | `assets/vendor/opencv/opencv.js`, `LICENSE` | https://docs.opencv.org/4.10.0/opencv.js |
 | SunCalc 1.9.0 (BSD-2-Clause) | `assets/vendor/suncalc/suncalc.js`, `LICENSE` | https://unpkg.com/suncalc@1.9.0/suncalc.js |
 
-MapLibre GL is an ES module, imported from its local copy only when the 3D view opens; it starts its worker from `maplibre-gl-worker.mjs` in the same folder. No script is loaded from a third-party server.
+MapLibre GL is an ES module, imported from its local copy only when the 3D view opens; it starts its worker from `maplibre-gl-worker.mjs` in the same folder. OpenCV.js (10 MB, WebAssembly embedded) is loaded only by `assets/js/stitch-worker.js`, when someone stitches photos. No script is loaded from a third-party server.
 
 ## Open data used by Line of sight
 

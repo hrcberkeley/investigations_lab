@@ -61,7 +61,7 @@ function startImagePan(e) {
     : false;
   
   // Only pan if: middle click OR (left click AND pan tool AND not drawing tool AND not dragging/resizing)
-  if ((midClick || (leftClick && tool === 'pan' && !isDrawingTool)) && !isDraggingLayer && !isResizingLayer) {
+  if ((midClick || (leftClick && tool === 'pan' && !isDrawingTool)) && !isDraggingLayer && !isResizingLayer && !isRotatingLayer) {
     e.preventDefault();
     isPanning = true;
     panStartX = e.clientX - imagePanX;

@@ -14,6 +14,7 @@ function nextImageLayerId() {
 }
 let isDraggingLayer = false;
 let isResizingLayer = false;
+let isRotatingLayer = false;
 let resizeHandle = null;
 let dragOffsetX = 0;
 let dragOffsetY = 0;
@@ -142,8 +143,8 @@ const drawingLayerRegistry = (() => {
   const counters = new Map();
 
   const PANEL_LABELS = {
-    image: 'Image Canvas',
-    'map-overlay': 'Map Overlay',
+    image: 'On the photo',
+    'map-overlay': 'On the map',
     map: 'Map',
     view3d: '3D View'
   };
@@ -158,6 +159,7 @@ const drawingLayerRegistry = (() => {
     polygon: 'Polygon',
     arrow: 'Arrow',
     freehand: 'Freehand',
+    text: 'Text',
     marker: 'Marker'
   };
 
@@ -171,6 +173,7 @@ const drawingLayerRegistry = (() => {
     polygon: 'Poly',
     arrow: 'Arr',
     freehand: 'Free',
+    text: 'Text',
     marker: 'Pin'
   };
 
@@ -233,7 +236,7 @@ const drawingLayerRegistry = (() => {
     let name = shape.getAttr('layerLabel');
     if (!name) {
       const counter = nextCounter(panelKey, shapeType);
-      name = `${describeShape(shapeType)} · ${describePanel(panelKey)} ${counter}`;
+      name = `${describeShape(shapeType)} ${counter}`;
       shape.setAttr('layerLabel', name);
     }
     rememberCounter(panelKey, shapeType, name);
@@ -372,17 +375,16 @@ const drawingLayerRegistry = (() => {
 
     if (entry.type === 'konva' && entry.shape) {
       const router = window.drawingRouter;
-      const panel = router && router.konvaManager ? router.konvaManager.getPanel(entry.panelKey) : null;
-      if (panel && panel.transformer) {
-        try {
-          panel.transformer.nodes([entry.shape]);
-          if (typeof panel.layer?.batchDraw === 'function') {
-            panel.layer.batchDraw();
-          }
-        } catch (err) {
-          console.warn('Failed to focus Konva layer', err);
-        }
+      const panel = router.konvaManager.getPanel(entry.panelKey);
+      if (!panel) return;
+      router.setActivePanel(entry.panelKey);
+      // Bring a map item that is out of view back into it.
+      const geo = entry.shape.getAttr('geoGeometry');
+      if (entry.panelKey === 'map-overlay' && geo && geo.length && !router.map.getBounds().contains(geo[0])) {
+        router.map.panTo(geo[0], { animate: false });
+        panel.syncWithMap();
       }
+      panel.setSelection([entry.shape]);
     } else if (entry.type === 'leaflet' && entry.layer) {
       const router = window.drawingRouter;
       const mapInstance = (router && router.map) || (typeof map !== 'undefined' ? map : null);
@@ -421,24 +423,9 @@ const drawingLayerRegistry = (() => {
 
     if (entry.type === 'konva' && entry.shape) {
       const router = window.drawingRouter;
-      const panel = router && router.konvaManager ? router.konvaManager.getPanel(entry.panelKey) : null;
+      const panel = router.konvaManager.getPanel(entry.panelKey);
       if (!panel) return false;
-
-      if (router && typeof router.recordCommand === 'function') {
-        router.recordCommand({
-          type: 'remove',
-          panelKey: entry.panelKey,
-          shape: entry.shape,
-          undo: () => {
-            panel.addShape(entry.shape);
-          },
-          redo: () => {
-            panel.removeShape(entry.shape);
-          }
-        });
-      }
-
-      panel.removeShape(entry.shape);
+      router.removeShapes(panel, [entry.shape]);
       return true;
     }
 
@@ -480,14 +467,24 @@ const drawingLayerRegistry = (() => {
     return false;
   }
 
-  function getLayers() {
-    return Array.from(entries.values()).sort((a, b) => b.createdAt - a.createdAt);
-  }
-
   function clearAll() {
     if (entries.size === 0) return;
     entries.clear();
     updateLayersList();
+  }
+
+  // The list reads from the top item down, like the canvas.
+  function getLayers() {
+    const order = new Map();
+    const router = window.drawingRouter;
+    if (router && router.konvaManager) {
+      router.konvaManager.panels.forEach((panel) => panel.orderedShapes().forEach((shape, i) => order.set(shape, i)));
+    }
+    return Array.from(entries.values()).sort((a, b) => (
+      (a.panelKey === b.panelKey && order.has(a.shape) && order.has(b.shape))
+        ? order.get(b.shape) - order.get(a.shape)
+        : String(a.panelKey).localeCompare(String(b.panelKey)) || b.createdAt - a.createdAt
+    ));
   }
 
   return {
@@ -741,10 +738,11 @@ function updateLayersList() {
   }
 
   list.innerHTML = '';
+  const selection = window.drawingRouter && drawingRouter.selection ? drawingRouter.selection() : null;
 
   drawingLayers.forEach((layer) => {
     const div = document.createElement('div');
-    div.className = 'layer-item drawing-layer';
+    div.className = `layer-item drawing-layer${selection && selection.shapes.includes(layer.shape) ? ' active' : ''}`;
     div.onclick = () => drawingLayerRegistry.focusLayer(layer.id);
 
     const preview = document.createElement('div');
@@ -758,7 +756,9 @@ function updateLayersList() {
 
     const name = document.createElement('div');
     name.className = 'layer-name';
-    name.textContent = layer.name;
+    // A text item is listed by what it says.
+    const said = layer.shapeType === 'text' && layer.shape ? layer.shape.text().split('\n')[0].slice(0, 40) : '';
+    name.textContent = said || layer.name;
     info.appendChild(name);
 
     if (layer.origin) {
@@ -809,9 +809,10 @@ function updateLayersList() {
       <img class="layer-preview" src="${canvas.toDataURL()}" alt=""/>
       <div class="layer-info">
         <div class="layer-name" title="${escapeLayerHtml(layer.name)}">${escapeLayerHtml(layer.name)}</div>
-        ${selected ? '' : '<div class="layer-meta">Select to adjust opacity, size and rotation</div>'}
+        ${selected ? '' : `<div class="layer-meta">${layer.locked ? 'Locked in place' : 'Select to adjust opacity, size and rotation'}</div>`}
       </div>
       <button class="layer-btn" type="button" onclick="toggleLayerVisibility(${layer.id}, event)">${layer.visible ? 'Hide' : 'Show'}</button>
+      <button class="layer-btn" type="button" aria-pressed="${layer.locked ? 'true' : 'false'}" title="A locked photo cannot be moved or resized by accident; dragging on it moves the view instead" onclick="toggleLayerLock(${layer.id}, event)">${layer.locked ? 'Unlock' : 'Lock'}</button>
       <button class="layer-btn" type="button" onclick="removeLayer(${layer.id}, event)" aria-label="Remove ${escapeLayerHtml(layer.name)}">Remove</button>
       ${selected ? `<div class="layer-controls">
         <div class="layer-control-row">
@@ -859,7 +860,20 @@ function removeDrawingLayer(layerId, event) {
 
 function selectLayer(layerId) {
   selectedLayerId = layerId;
+  // One thing is selected at a time: a photo, or drawings.
+  if (window.drawingRouter) drawingRouter.konvaManager.clearSelections();
   updateLayersList();
+  redrawAllLayers();
+}
+
+function toggleLayerLock(layerId, event) {
+  event.stopPropagation();
+  const layer = imageLayers.find(l => l.id === layerId);
+  if (!layer) return;
+  layer.locked = !layer.locked;
+  if (typeof markProjectDirty === 'function') markProjectDirty();
+  updateLayersList();
+  redrawAllLayers();
 }
 
 function toggleLayerVisibility(layerId, event) {
@@ -1009,7 +1023,8 @@ async function removeLayer(layerId, event) {
           panel.removeShape(shape);
         });
     }
-    const keepCommand = (command) => !removedShapes.has(command.shape) && !removedNotes.has(command.note);
+    const touches = (command) => (command.parts ? command.parts.some(touches) : removedShapes.has(command.shape) || removedNotes.has(command.note));
+    const keepCommand = (command) => !touches(command);
     window.drawingRouter.undoStack = window.drawingRouter.undoStack.filter(keepCommand);
     window.drawingRouter.redoStack = window.drawingRouter.redoStack.filter(keepCommand);
   }
@@ -1079,26 +1094,23 @@ function redrawAllLayers() {
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = Math.max(1, 2 / imageZoom);
 
-        // Corner resize handles
-        ctx.beginPath();
-        ctx.arc(layer.x, layer.y, handleSize, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(layer.x + w, layer.y, handleSize, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(layer.x, layer.y + h, handleSize, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(layer.x + w, layer.y + h, handleSize, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        // Corner resize handles, and a turn handle on a stalk above the top edge. A locked photo has none.
+        const handles = layer.locked ? [] : [[layer.x, layer.y], [layer.x + w, layer.y], [layer.x, layer.y + h], [layer.x + w, layer.y + h], [layer.x + w / 2, layer.y - ROTATE_HANDLE_OFFSET / imageZoom]];
+        if (handles.length) {
+          ctx.save();
+          ctx.strokeStyle = '#9D2235';
+          ctx.beginPath();
+          ctx.moveTo(layer.x + w / 2, layer.y);
+          ctx.lineTo(layer.x + w / 2, layer.y - ROTATE_HANDLE_OFFSET / imageZoom);
+          ctx.stroke();
+          ctx.restore();
+        }
+        handles.forEach(([hx, hy]) => {
+          ctx.beginPath();
+          ctx.arc(hx, hy, handleSize, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
 
         ctx.restore();
       }
@@ -1145,9 +1157,11 @@ function getResizeHandle(x, y, layer) {
   return null;
 }
 
+const ROTATE_HANDLE_OFFSET = 28;
+
 function getRotateHandle(x, y, layer) {
-  // Function removed - rotation now handled by buttons
-  return false;
+  const handle = layerCoordsToWorld({ x: layer.image.width / 2, y: -ROTATE_HANDLE_OFFSET / imageZoom / layer.scale }, layer);
+  return Math.hypot(x - handle.x, y - handle.y) <= 8 / imageZoom;
 }
 
 let activeImagePointerId = null;
@@ -1200,7 +1214,11 @@ function handleImageCanvasPointerDown(e) {
 
     if (selectedLayerId) {
       const selectedLayer = imageLayers.find(l => l.id === selectedLayerId);
-      if (selectedLayer && selectedLayer.visible) {
+      if (selectedLayer && selectedLayer.visible && !selectedLayer.locked) {
+        if (getRotateHandle(coords.x, coords.y, selectedLayer)) {
+          isRotatingLayer = true;
+          return;
+        }
         const handle = getResizeHandle(coords.x, coords.y, selectedLayer);
         if (handle) {
           isResizingLayer = true;
@@ -1221,14 +1239,17 @@ function handleImageCanvasPointerDown(e) {
       if (!layer.visible) continue;
 
       if (worldToLayerCoords(coords.x, coords.y, layer)) {
+        // A locked photo is part of the background: the press pans the view.
+        if (layer.locked) break;
         isDraggingLayer = true;
-        selectedLayerId = layer.id;
         dragOffsetX = coords.x - layer.x;
         dragOffsetY = coords.y - layer.y;
-        updateLayersList();
+        selectLayer(layer.id);
         return;
       }
     }
+    // A press on empty canvas, or on a locked photo, lets go of the selected photo.
+    deselectImageLayer();
   }
 
 }
@@ -1247,11 +1268,13 @@ function handleImageCanvasPointerMove(e) {
 
   const coords = getCanvasCoords(e, imageCanvas);
 
-  if (tool === 'pan' && selectedLayerId && !isDraggingLayer && !isResizingLayer) {
+  if (tool === 'pan' && selectedLayerId && !isDraggingLayer && !isResizingLayer && !isRotatingLayer) {
     const selectedLayer = imageLayers.find(l => l.id === selectedLayerId);
-    if (selectedLayer && selectedLayer.visible) {
+    if (selectedLayer && selectedLayer.visible && !selectedLayer.locked) {
       const handle = getResizeHandle(coords.x, coords.y, selectedLayer);
-      if (handle === 'tl' || handle === 'br') {
+      if (getRotateHandle(coords.x, coords.y, selectedLayer)) {
+        imageCanvas.style.cursor = 'crosshair';
+      } else if (handle === 'tl' || handle === 'br') {
         imageCanvas.style.cursor = 'nwse-resize';
       } else if (handle === 'tr' || handle === 'bl') {
         imageCanvas.style.cursor = 'nesw-resize';
@@ -1261,7 +1284,20 @@ function handleImageCanvasPointerMove(e) {
     }
   }
 
-  if (isDraggingLayer && selectedLayerId) {
+  if (isRotatingLayer && selectedLayerId) {
+    const layer = imageLayers.find(l => l.id === selectedLayerId);
+    if (layer) {
+      // The handle sits straight above the centre, so the photo turns to face the pointer. Shift snaps to 15 degrees.
+      const cx = layer.x + layer.image.width * layer.scale / 2;
+      const cy = layer.y + layer.image.height * layer.scale / 2;
+      let angle = Math.atan2(coords.y - cy, coords.x - cx) * 180 / Math.PI + 90;
+      if (e.shiftKey) angle = Math.round(angle / 15) * 15;
+      layer.rotation = ((angle % 360) + 360) % 360;
+      redrawAllLayers();
+      syncDrawingsWithLayer(layer.id);
+      if (typeof syncStickyNotesWithImageLayer === 'function') syncStickyNotesWithImageLayer(layer.id);
+    }
+  } else if (isDraggingLayer && selectedLayerId) {
     const layer = imageLayers.find(l => l.id === selectedLayerId);
     if (layer) {
       layer.x = coords.x - dragOffsetX;
@@ -1294,9 +1330,10 @@ function handleImageCanvasPointerMove(e) {
 }
 
 function finishImageLayerInteraction() {
-  const movedLayerId = (isDraggingLayer || isResizingLayer) ? selectedLayerId : null;
+  const movedLayerId = (isDraggingLayer || isResizingLayer || isRotatingLayer) ? selectedLayerId : null;
   isDraggingLayer = false;
   isResizingLayer = false;
+  isRotatingLayer = false;
   resizeHandle = null;
   activeImagePointerId = null;
   updateImageCanvasCursorForCurrentTool();
@@ -1329,7 +1366,7 @@ imageCanvas.addEventListener('pointerdown', (e) => {
 // On window, so a drag or resize keeps going when the pointer crosses the drawing overlay
 // (it starts taking events once the panel is focused mid-press) or leaves the canvas.
 window.addEventListener('mousemove', (e) => {
-  if (e.target === imageCanvas || isDraggingLayer || isResizingLayer) handleImageCanvasPointerMove(e);
+  if (e.target === imageCanvas || isDraggingLayer || isResizingLayer || isRotatingLayer) handleImageCanvasPointerMove(e);
 });
 
 imageCanvas.addEventListener('pointermove', (e) => {
@@ -1358,7 +1395,7 @@ imageCanvas.addEventListener('pointercancel', (e) => {
 });
 
 window.addEventListener('mouseup', () => {
-  if (isDraggingLayer || isResizingLayer) {
+  if (isDraggingLayer || isResizingLayer || isRotatingLayer) {
     finishImageLayerInteraction();
   }
 }, true);
@@ -1376,13 +1413,13 @@ window.addEventListener('pointercancel', (e) => {
 }, true);
 
 window.addEventListener('blur', () => {
-  if (isDraggingLayer || isResizingLayer || activeImagePointerId != null) {
+  if (isDraggingLayer || isResizingLayer || isRotatingLayer || activeImagePointerId != null) {
     finishImageLayerInteraction();
   }
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' && (isDraggingLayer || isResizingLayer || activeImagePointerId != null)) {
+  if (document.visibilityState !== 'visible' && (isDraggingLayer || isResizingLayer || isRotatingLayer || activeImagePointerId != null)) {
     finishImageLayerInteraction();
   }
 });

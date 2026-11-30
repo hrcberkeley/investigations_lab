@@ -21,8 +21,10 @@ settings or results.
   lists open Panoramax photos taken within about 150 m, asking api.panoramax.xyz,
   panoramax.openstreetmap.fr and panoramax.ign.fr together. Mapillary is searched too if you
   enter your own client token under More options.
-- **Draw** lets the drawing toolbar work on the map as well as on the photo; a label next to
-  the tools says where they draw.
+- **Draw** turns the map into a canvas for the drawing toolbar: shapes, lines, arrows, freehand
+  strokes, text and notes. Everything on the map is pinned to its place on the ground, stays
+  visible in the other modes, and is selected, moved, resized, restyled, duplicated and deleted
+  the same way as on the photo. A label next to the tools says where they draw.
 - **Sun** computes the sun's bearing and height for a place, date and local time with
   SunCalc, draws the sun and shadow directions on the map, and lists the times on a date
   (or across a year) when shadows point along a measured bearing. A rough sun height can be
@@ -35,8 +37,22 @@ settings or results.
   and the same street or satellite background as the 2D map. No token is needed.
 - **Road angles** finds junctions where roads meet at a chosen angle inside an area you draw.
 
-Photos can be overlaid, scaled, rotated and annotated. Projects (photos, drawings, notes,
-map position) are saved to and opened from a single JSON file.
+Photos can be overlaid, scaled, rotated (with the handle above a selected photo), locked in
+place, pasted from the clipboard and annotated. The work (photos, drawings, notes, map position)
+is kept in the browser's IndexedDB as you go and comes back when the page is opened again;
+New project clears it. Projects are also saved to and opened from a single JSON file.
+
+**Stitch photos** (in the Layers panel) joins two to six overlapping photos taken from one spot
+while turning the camera into a cylindrical panorama, entirely in the browser. OpenCV.js
+(vendored, loaded in a worker only when you stitch) finds AKAZE points and drops mismatches
+with RANSAC; the tool then fits the camera's turn and one shared field of view between
+neighbouring photos, so the panorama's width is bearing at a stated number of degrees per
+pixel. Seams are hard cuts with no blending. Before the panorama is added, a review shows how
+many points matched and how closely each pair lines up, and a record (sources with SHA-256,
+every matched point, the fitted rotations and settings) can be downloaded. It needs photos
+that overlap by about a third and fails, saying which pair, when they share too little
+detail; there is no manual point editor yet. Parallax from moving the camera, zoom changes
+and lens distortion all show up as a worse fit.
 
 ## What the page contacts
 
@@ -71,7 +87,11 @@ shaded relief layer comes from Esri (`server.arcgisonline.com`). The Mapillary t
 - The sun height from photo arrows assumes a side-on view from far away and is wrong for
   steep or oblique views.
 - Road angles can count a bend inside one road as a junction.
-- Map erase, cut and rotate are hidden because Undo and project files do not track them.
+- Map drawings are screen shapes pinned to lat/lng points, not Leaflet layers, so they are not
+  exported as GeoJSON. Shapes saved as Leaflet layers by older project files still open.
+- Text on the map keeps its size on screen at every zoom; text on a photo scales with the photo.
+- The copy kept in the browser is per browser and per site address, and is lost if the
+  browser's site data is cleared. Save a project file for anything that matters.
 - The terrain profile and 3D terrain use Mapterhorn at zoom 12, about 20 m per pixel, even
   where Mapterhorn has finer data (parts of Europe). Small ridges are smoothed, and buildings
   and trees are not reliably in the model, so "visible" means only that bare terrain does
