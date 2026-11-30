@@ -410,7 +410,7 @@
     <p><b>Road angles</b> finds junctions where roads meet at a chosen angle inside an area you draw. Bends inside one road can show up as false matches.</p>
 
     <h3>Working with the photo</h3>
-    <p>Add photos with the button or by dropping them on the right-hand panel. Each new photo is scaled to fit the panel. Scroll to zoom, hold Shift and scroll or use the Pan tool to move, and double-click to reset the view. Select a photo in the Layers list, or click it on the canvas, to set its opacity, scale and rotation, which is useful for laying a protractor or one photo over another. Drag the round handle above a selected photo to turn it, and lock a photo in the Layers list so it cannot be moved by accident. You can also paste an image from the clipboard. Stitch photos, next to Add photos, joins photos taken from one spot while turning the camera into one panorama whose width is bearing, shows how well each pair lined up before you add it, and can download a record of how it was made; it is a derived image, so keep the originals. Clear drawings and removing a photo both ask first, because neither can be undone.</p>
+    <p>Add photos with the button or by dropping them on the right-hand panel. Each new photo is scaled to fit the panel. Scroll to zoom, hold Shift and scroll or use the Pan tool to move, and double-click to reset the view. Select a photo in the Layers list, or click it on the canvas, to set its opacity, scale and rotation, which is useful for laying a protractor or one photo over another. Drag the round handle above a selected photo to turn it, and lock a photo in the Layers list so it cannot be moved by accident. You can also paste an image from the clipboard. Stitch photos, next to Add photos, joins photos taken from one spot while turning the camera into one panorama whose width is bearing, shows how well each pair lined up before you add it, lets you mark matching points by hand where the photos have too little detail to match on their own (sky, haze), and can download a record of how it was made; it is a derived image, so keep the originals. Clear drawings and removing a photo both ask first, because neither can be undone.</p>
 
     <h3>Drawing and writing</h3>
     <p>The tools under the photo draw shapes, lines, arrows, freehand strokes, text and sticky notes. With the Select tool, click an item to select it, drag it to move it, and use its handles to resize or turn it; Shift-click selects several. While something is selected, the colour, line and fill controls change it, and Duplicate, To front, To back and Delete act on it. Double-click a text to edit it. Keyboard: Delete removes the selection, Ctrl or Cmd+Z undoes, Ctrl or Cmd+D duplicates, Ctrl or Cmd+C and V copy and paste, the arrow keys nudge, Escape goes back to Select, and each tool has a letter shown when you hover over it.</p>
@@ -428,14 +428,18 @@
       <h2 id="stitchTitle">Stitch a panorama</h2>
       <button class="btn sm" type="button" onclick="closeStitch()">Close</button>
     </div>
-    <p>Tick two to six photos taken from one spot while turning the camera, in order from left to right. Neighbouring photos should overlap by about a third. Everything runs in this browser; the first stitch loads a 10 MB image library from this site.</p>
+    <p>Tick two to six photos taken from one spot while turning the camera, in order from left to right. Neighbouring photos should overlap by about a third. The tool finds matching points between neighbours, and where it cannot, for example across sky or haze, you can mark them by hand. Everything runs in this browser; the first stitch loads a 10 MB image library from this site.</p>
     <ol class="stitch-list" id="stitchList"></ol>
     <p class="hint stitch-status" id="stitchStatus" aria-live="polite"></p>
+    <div id="stitchPairs" hidden></div>
+    <div class="stitch-editor" id="stitchEditor" hidden></div>
     <div class="stitch-result" id="stitchResult" hidden></div>
     <div class="row end">
+      <button class="btn" type="button" id="stitchRestart" hidden>Choose other photos</button>
       <button class="btn" type="button" id="stitchRecord" hidden>Download the record</button>
       <button class="btn pri" type="button" id="stitchAdd" hidden>Add to layers</button>
-      <button class="btn pri" type="button" id="stitchRun" disabled>Stitch</button>
+      <button class="btn pri" type="button" id="stitchBuild" hidden disabled>Build the panorama</button>
+      <button class="btn pri" type="button" id="stitchRun" disabled>Find matching points</button>
     </div>
   </dialog>
 
@@ -461,7 +465,8 @@
   <script src="assets/js/line-of-sight.js?v=20261130.1"></script>
   <script src="assets/js/street-view.js?v=20261130.1"></script>
   <script src="assets/js/sun-position.js?v=20261130.1"></script>
-  <script src="assets/js/stitch.js?v=20261130.1"></script>
+  <script src="assets/js/stitch-core.js?v=20261130.2"></script>
+  <script src="assets/js/stitch.js?v=20261130.2"></script>
   <script src="assets/js/project-state.js?v=20261130.1"></script>
 </body>
 </html>

@@ -50,8 +50,12 @@ neighbouring photos, so the panorama's width is bearing at a stated number of de
 pixel. Seams are hard cuts with no blending. Before the panorama is added, a review shows how
 many points matched and how closely each pair lines up, and a record (sources with SHA-256,
 every matched point, the fitted rotations and settings) can be downloaded. It needs photos
-that overlap by about a third and fails, saying which pair, when they share too little
-detail; there is no manual point editor yet. Parallax from moving the camera, zoom changes
+that overlap by about a third. Where a pair shares too little detail to match on its own
+(sky, haze, blur), Edit points shows both photos side by side: click a feature in one, then
+the same feature in the other, with each point coloured by how well it agrees with the fit.
+Four points by hand are enough to line a pair up; the record says which points were found
+and which were placed by hand. When every pair relies on hand-placed points, the field of
+view and degrees per pixel are only roughly known, and the review says so. Parallax from moving the camera, zoom changes
 and lens distortion all show up as a worse fit.
 
 ## What the page contacts

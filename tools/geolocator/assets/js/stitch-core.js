@@ -128,5 +128,26 @@ var StitchCore = (() => {
     return out;
   }
 
-  return { mul, tr, apply, rot, pairH, fitPair, hfovDeg, chain, layout, render };
+  // Distance in pixels (in photo a) between each point and where the fit puts its partner.
+  function pointErrors(fit, s, pts, a, b) {
+    const H = pairH(fit.R, s, a, b), out = [];
+    for (let i = 0; i < pts.pa.length / 2; i++) { const [u, v] = apply(H, pts.pb[2 * i], pts.pb[2 * i + 1]); out.push(Math.hypot(u - pts.pa[2 * i], v - pts.pa[2 * i + 1])); }
+    return out;
+  }
+
+  // sizes: [{w,h}] per photo; pairs: [{pa,pb}] per neighbouring pair, each with at least 4 points.
+  // The shared field of view comes from the pairs with plenty of points when there are any
+  // (a few hand-placed points pin the turn well but the focal length poorly).
+  const MANY = 12;
+  function solve(sizes, pairs) {
+    const free = pairs.map((p, i) => fitPair(p, sizes[i], sizes[i + 1]));
+    const strong = free.filter((f, i) => pairs[i].pa.length / 2 >= MANY);
+    const src = (strong.length ? strong : free).map((f) => f.s).sort((x, y) => x - y);
+    const s = src[Math.floor(src.length / 2)];
+    const fits = pairs.map((p, i) => fitPair(p, sizes[i], sizes[i + 1], s));
+    const ref = Math.floor((sizes.length - 1) / 2);
+    return { s, fovFromFewPoints: !strong.length, free, fits, ref, R: chain(fits.map((f) => f.R), ref) };
+  }
+
+  return { mul, tr, apply, rot, pairH, fitPair, hfovDeg, chain, layout, render, pointErrors, solve, MANY };
 })();
