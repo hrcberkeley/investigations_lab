@@ -1,6 +1,6 @@
 # Investigations Lab Kit
 
-Worksheets and open tools from ten years (2016–2026) of the [Human Rights Center Investigations Lab](https://humanrights.berkeley.edu/investigations-lab/) at UC Berkeley, shared so other labs can start their own.
+Worksheets and open tools from ten years (2016–2026) of the [Human Rights Center Investigations Lab](https://humanrights.berkeley.edu/investigations-lab/) at UC Berkeley, for anyone starting a lab, running one, or teaching and studying this work.
 
 The kit follows the stages of an investigation (Frame, Find, Preserve, Verify, Analyze, Protect), and each stage brings together the worksheets we use to teach the method and the tools we've built to make the work easier.
 
@@ -33,7 +33,7 @@ Add an entry to `content.json` and reload the page. Nothing else needs to change
 - **Worksheet:** `id`, `stage`, `title`, `version`, `summary`, and `file` (`sheets/<id>.docx`). Optionally `tools` (ids of the tools that go with it, linked both ways) and `step` (its place in the suggested starting path). Then run `python3 sheets/build.py` to make its page.
 - **Tool:** `id`, `stage`, `kind` (`browser`, `extension` or `desktop`), `name`, `summary`, and at least one of `launch` (path under `tools/`), `store` (a Chrome Web Store URL) and `source` (a repository URL). Optionally `image` (a screenshot, usually `images/tools/<id>.jpg`, 16:10) and `needs` (what it downloads or requires).
 - **Investigation:** `title`, `url` and `year`.
-- **Reading:** `title`, `by`, `url`, `note`, and `year` when it has one. Readings are listed under Readings, after the Berkeley Protocol.
+- **Reading:** `title`, `by`, `url`, `note`, and `year` when it has one. Readings are listed under Books and academic resources, after the Berkeley Protocol.
 
 `stage` is one of the `id`s in `stages`.
 

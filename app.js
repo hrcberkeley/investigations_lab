@@ -22,7 +22,7 @@ const browserTools = content.tools.filter((t) => t.kind === "browser").length;
 const years = content.investigations.map((v) => v.year);
 $("kit-record").innerHTML = [
   row("Published by", "Human Rights Center Investigations Lab, UC Berkeley School of Law"),
-  row("Built on", `The <a href="#readings">Berkeley Protocol</a> on Digital Open Source Investigations`),
+  row("Built on", `The <a href="#resources">Berkeley Protocol</a> on Digital Open Source Investigations`),
   row("Contents", `${mono(content.worksheets.length)} worksheets and ${mono(content.tools.length)} tools, in six stages`),
   row("Your files", `<span class="safe">${SHIELD}The ${browserTools} browser tools process them on your own device</span>`),
   row("Investigations", `${mono(content.investigations.length)} published, ${mono(Math.min(...years) + "–" + Math.max(...years))}`),
