@@ -9,7 +9,7 @@ no backend, no build step, no framework.
 
 The page opens in the **Map** mode, where clicking the map only moves it and the side panel
 introduces the tools. Place search sits at the top left of the map, with the background
-switch (street map, Esri satellite, Google map, Google satellite) under it. The side panel can
+switch under it: Map or Satellite (OpenStreetMap or Esri), and a Google button that swaps in Google's map or satellite tiles. The side panel can
 be hidden with the button next to the logo; it opens again by itself when a tool needs its
 settings or results.
 

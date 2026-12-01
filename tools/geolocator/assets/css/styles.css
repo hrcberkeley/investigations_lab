@@ -106,7 +106,10 @@ fieldset.plain legend{font-size:13px;font-weight:600;color:var(--muted);padding:
 .leaflet-control-geocoder{border:1px solid var(--line-2)!important;box-shadow:none!important}
 .leaflet-control-geocoder-form input{width:min(240px,40vw);font:inherit;font-size:13.5px}
 /* Map background switch, under the place search */
-.leaflet-control.basemap{background:var(--surface);border-color:var(--line-2);flex-wrap:wrap;max-width:calc(100% - 20px)}
+.leaflet-control.basemap{display:flex;gap:6px;align-items:center}
+.leaflet-control.basemap .seg{background:var(--surface);border-color:var(--line-2)}
+.basemap-google{height:32px;background:var(--surface)}
+.basemap-google.on{background:var(--ink);border-color:var(--ink);color:#fff}
 /* Geoman's buttons only draw the search area of Road angles; the Draw mode uses the toolbar under the photo. */
 body:not([data-mode=angles]) .leaflet-pm-toolbar{display:none}
 .leaflet-popup-content{min-width:220px;font-family:var(--sans);font-size:13px}

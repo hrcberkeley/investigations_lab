@@ -130,31 +130,41 @@ const geocoder = L.Control.geocoder({
   label.textContent = e.geocode.name;
   L.marker(latlng, { icon: LeafletIconAssets.createIcon('red') }).addTo(map).bindPopup(label).openPopup();
 }).addTo(map);
-// Map background, under the place search at the top left. setMapLayer (below) switches it.
+// Map background, under the place search at the top left, in one row: what to show (map or
+// satellite) and, as a separate switch, whose tiles (open sources or Google). The four
+// backgrounds are the four combinations. setMapLayer (below) switches it.
+const BACKGROUNDS = {
+  street: { satellite: false, google: false, title: 'OpenStreetMap' },
+  satellite: { satellite: true, google: false, title: 'Esri World Imagery, with labels from CARTO. The capture date varies by area.' },
+  googlemap: { satellite: false, google: true, title: "Google's road map, with its own place names and businesses" },
+  google: { satellite: true, google: true, title: "Google's satellite imagery, often sharper or more recent" }
+};
+const backgroundFor = (satellite, google) => Object.keys(BACKGROUNDS).find((key) => BACKGROUNDS[key].satellite === satellite && BACKGROUNDS[key].google === google);
 L.Control.Basemap = L.Control.extend({
   onAdd() {
-    const container = L.DomUtil.create('div', 'leaflet-control basemap seg');
+    const container = L.DomUtil.create('div', 'leaflet-control basemap');
     container.setAttribute('role', 'group');
     container.setAttribute('aria-label', 'Map background');
-    [
-      ['layerStreet', 'street', 'Street map', 'OpenStreetMap'],
-      ['layerSatellite', 'satellite', 'Satellite', 'Esri World Imagery, with labels from CARTO. The capture date varies by area.'],
-      ['layerGoogleMap', 'googlemap', 'Google map', 'Google Maps road map, with its own place names and businesses. Google sees the area you view, and this unofficial source may stop working without notice.'],
-      ['layerGoogle', 'google', 'Google satellite', 'Google satellite, often sharper or more recent. Google sees the area you view, and this unofficial source may stop working without notice.']
-    ].forEach(([id, key, label, title]) => {
-      const button = L.DomUtil.create('button', key === 'street' ? 'on' : '', container);
+    const kind = L.DomUtil.create('div', 'seg', container);
+    [['layerMap', false, 'Map'], ['layerSatellite', true, 'Satellite']].forEach(([id, satellite, label]) => {
+      const button = L.DomUtil.create('button', '', kind);
       button.type = 'button';
       button.id = id;
       button.textContent = label;
-      button.title = title;
-      button.setAttribute('aria-pressed', String(key === 'street'));
-      L.DomEvent.on(button, 'click', (e) => { L.DomEvent.stop(e); setMapLayer(key); });
+      L.DomEvent.on(button, 'click', (e) => { L.DomEvent.stop(e); setMapLayer(backgroundFor(satellite, BACKGROUNDS[currentLayer].google)); });
     });
+    const google = L.DomUtil.create('button', 'btn sm basemap-google', container);
+    google.type = 'button';
+    google.id = 'layerGoogle';
+    google.textContent = 'Google';
+    google.title = 'Use Google tiles instead of OpenStreetMap and Esri. Google sees the area you view, and this unofficial source may stop working without notice.';
+    L.DomEvent.on(google, 'click', (e) => { L.DomEvent.stop(e); setMapLayer(backgroundFor(BACKGROUNDS[currentLayer].satellite, !BACKGROUNDS[currentLayer].google)); });
     L.DomEvent.disableClickPropagation(container);
     return container;
   }
 });
 new L.Control.Basemap({ position: 'topleft' }).addTo(map);
+setMapLayer('street');
 L.control.zoom({ position: 'topleft' }).addTo(map);
 
 function setMapLayer(layer) {
@@ -178,12 +188,16 @@ function setMapLayer(layer) {
   
   currentLayer = layer;
   
-  [['layerStreet', 'street'], ['layerSatellite', 'satellite'], ['layerGoogleMap', 'googlemap'], ['layerGoogle', 'google']].forEach(([id, key]) => {
+  const { satellite, google, title } = BACKGROUNDS[layer];
+  [['layerMap', !satellite], ['layerSatellite', satellite], ['layerGoogle', google]].forEach(([id, on]) => {
     const button = document.getElementById(id);
-    button.classList.toggle('on', layer === key);
-    button.setAttribute('aria-pressed', String(layer === key));
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
   });
-  applyElevationOverlayStyles();
+  document.getElementById('layerMap').title = BACKGROUNDS[backgroundFor(false, google)].title;
+  document.getElementById('layerSatellite').title = BACKGROUNDS[backgroundFor(true, google)].title;
+  // Defined in line-of-sight.js, which loads after this script; the first call, below, comes before it.
+  if (typeof applyElevationOverlayStyles === 'function') applyElevationOverlayStyles();
 }
 
 // AutoBolt and other tools link here as #lat,lng. Any other hash is ignored.
