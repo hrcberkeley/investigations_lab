@@ -66,7 +66,9 @@ view, with its drawings, as a figure; the map figure is drawn again from the til
 when the map is turned) with a north arrow, scale bar and attribution, and the photo figure
 records each file's SHA-256. With a photo selected, or a drawing or pin on it, the photo button
 names that photo and adds only it with its own marks, so each viewpoint is its own figure;
-Shift-click more photos, on the canvas or in the Layers list, to put several in one figure. The report page lists the figures, a key of the matched features
+Shift-click more photos, on the canvas or in the Layers list, to put several in one figure;
+selected text or drawings beside the photos are taken in too, and with nothing selected the
+figure holds everything in the panel. The report page lists the figures, a key of the matched features
 with their coordinates, the camera position (a map pin renamed C), and editable fields for the
 claim, conclusion, confidence, methodology, limits and author; Draft from this project writes a
 first methodology from the figures, photos and pins. It prints through the browser (A4 landscape)

@@ -307,48 +307,63 @@
 
   // The photos and their drawings as shown, cropped to the photos and drawn again at up to four
   // times the screen size so the figure is sharper than the panel.
-  // The photos the figure button is about: those selected (Shift adds more), or those under the
-  // selected drawings. Empty when nothing is selected, which means every photo shown.
-  function selectedPhotos() {
+  // What the photo figure button takes. With something selected: the photos selected (Shift adds
+  // more) or under the selected drawings, plus selected drawings that are not on a photo, such as
+  // text beside it. With nothing selected: every photo shown and every drawing in the panel.
+  function figureSelection() {
+    const panel = drawingRouter.konvaManager.getPanel('image');
+    const onPhoto = (shape) => imageLayers.some((layer) => layer.id === shape.getAttr('anchorLayerId'));
     const ids = new Set(selectedLayerId == null ? [] : [selectedLayerId, ...alsoSelectedLayerIds]);
+    const loose = [];
     const sel = !ids.size && drawingRouter.selection();
-    if (sel && sel.panel.key === 'image') sel.shapes.forEach((shape) => ids.add(shape.getAttr('anchorLayerId')));
-    return imageLayers.filter((layer) => ids.has(layer.id) && layer.visible);
+    if (sel && sel.panel.key === 'image') sel.shapes.forEach((shape) => (onPhoto(shape) ? ids.add(shape.getAttr('anchorLayerId')) : loose.push(shape)));
+    if (ids.size || loose.length) return { photos: imageLayers.filter((layer) => ids.has(layer.id) && layer.visible), loose, chosen: true };
+    return { photos: imageLayers.filter((layer) => layer.visible), loose: panel ? panel.orderedShapes().filter((shape) => shape.visible() && !onPhoto(shape)) : [], chosen: false };
   }
 
   function syncPhotoFigureButton() {
     const button = $('photoFigureBtn');
     if (!button) return;
-    const photos = selectedPhotos();
+    const { photos, loose, chosen } = figureSelection();
     // The label stays short: a long name is cut in the middle (keeping its end, often a number or
     // extension) and given in full in the tooltip; several photos are counted.
     const short = (name) => (name.length > 24 ? `${name.slice(0, 14)}…${name.slice(-8)}` : name);
-    button.textContent = photos.length > 1 ? `Add ${photos.length} photos to report` : photos.length ? `Add ${short(photos[0].name)} to report` : 'Add photo view to report';
-    button.title = photos.length
-      ? `Adds ${photos.map((layer) => layer.name).join(', ')}, with the drawings and pins on ${photos.length > 1 ? 'them' : 'it'}, as framed now, to the report as one figure. Shift-click photos to add or take out more; click an empty part of the panel to add every photo.`
-      : 'Adds every photo shown, with the drawings, as framed now, to the report as one figure. Select a photo first, and Shift-click others, to add only those.';
+    button.textContent = !chosen ? 'Add photo view to report'
+      : loose.length ? 'Add selection to report'
+      : photos.length > 1 ? `Add ${photos.length} photos to report` : `Add ${short(photos[0].name)} to report`;
+    const parts = [...photos.map((layer) => layer.name), ...(loose.length ? [`${loose.length} ${loose.length > 1 ? 'drawings' : 'drawing'} beside the photos`] : [])];
+    button.title = chosen
+      ? `Adds ${parts.join(', ')}, with the drawings and pins on the photos, as framed now, to the report as one figure. Shift-click photos or drawings to add or take out more; click an empty part of the panel to add everything.`
+      : 'Adds every photo shown and every drawing, as framed now, to the report as one figure. Select photos or drawings first, Shift-clicking for more, to add only those.';
   }
 
-  async function capturePhoto(chosen = selectedPhotos()) {
-    const shown = chosen.length ? chosen : imageLayers.filter((layer) => layer.visible);
-    if (!shown.length) throw new Error('There is no photo to add. Add a photo on the right first.');
+  async function capturePhoto({ photos: shown, loose } = figureSelection()) {
+    if (!shown.length && !loose.length) throw new Error('There is nothing to add. Add a photo on the right first.');
     const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    const grow = (x, y) => {
+      box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y);
+    };
     const placed = shown.map((layer) => {
       const w = layer.image.width * layer.scale, h = layer.image.height * layer.scale;
       const cx = layer.x + w / 2, cy = layer.y + h / 2;
       const turn = (layer.rotation || 0) * Math.PI / 180;
-      [[-w, -h], [w, -h], [-w, h], [w, h]].forEach(([dx, dy]) => {
-        const x = (cx + (dx * Math.cos(turn) - dy * Math.sin(turn)) / 2) * imageZoom + imagePanX;
-        const y = (cy + (dx * Math.sin(turn) + dy * Math.cos(turn)) / 2) * imageZoom + imagePanY;
-        box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x);
-        box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y);
-      });
+      [[-w, -h], [w, -h], [-w, h], [w, h]].forEach(([dx, dy]) => grow(
+        (cx + (dx * Math.cos(turn) - dy * Math.sin(turn)) / 2) * imageZoom + imagePanX,
+        (cy + (dx * Math.sin(turn) + dy * Math.cos(turn)) / 2) * imageZoom + imagePanY));
       return { layer, w, h, cx, cy, turn };
+    });
+    // Drawings beside the photos widen the figure to take them in, with their arrow measurements.
+    const extras = loose.flatMap((shape) => [shape, shape._measurementLabel].filter((node) => node && !node.isDestroyed?.()));
+    extras.forEach((node) => {
+      const r = node.getClientRect();
+      grow(r.x - 6, r.y - 6);
+      grow(r.x + r.width + 6, r.y + r.height + 6);
     });
     const x0 = Math.max(0, Math.floor(box.x0)), y0 = Math.max(0, Math.floor(box.y0));
     const width = Math.min(imageCanvas.width, Math.ceil(box.x1)) - x0;
     const height = Math.min(imageCanvas.height, Math.ceil(box.y1)) - y0;
-    if (width < 2 || height < 2) throw new Error('The photo is outside the view. Double-click the photo panel to bring it back, then try again.');
+    if (width < 2 || height < 2) throw new Error('What you chose is outside the view. Double-click the photo panel to bring it back, then try again.');
 
     const k = Math.max(1, Math.min(4, 2400 / width));
     const canvas = el('canvas', { width: Math.round(width * k), height: Math.round(height * k) });
@@ -365,11 +380,18 @@
       c.restore();
     });
     c.setTransform(1, 0, 0, 1, 0, 0);
-    // With one photo chosen, the others and their drawings are hidden for a moment, the way Hide
-    // in the Layers list does it, so the figure holds only that photo's marks.
-    const others = imageLayers.filter((layer) => layer.visible && !shown.includes(layer));
-    const setShown = (visible) => others.forEach((layer) => { layer.visible = visible; syncDrawingsWithLayer(layer.id); });
+    // Photos not chosen, with their drawings, are hidden for a moment, the way Hide in the Layers
+    // list does it, and so are drawings beside the photos that were not chosen, so the figure
+    // holds only what was chosen.
     const panel = drawingRouter.konvaManager.getPanel('image');
+    const others = imageLayers.filter((layer) => layer.visible && !shown.includes(layer));
+    const strays = panel ? panel.orderedShapes()
+      .filter((shape) => shape.visible() && !loose.includes(shape) && !imageLayers.some((layer) => layer.id === shape.getAttr('anchorLayerId')))
+      .flatMap((shape) => [shape, shape._measurementLabel].filter(Boolean)) : [];
+    const setShown = (visible) => {
+      others.forEach((layer) => { layer.visible = visible; syncDrawingsWithLayer(layer.id); });
+      strays.forEach((node) => node.visible(visible));
+    };
     setShown(false);
     try {
       if (panel) c.drawImage(drawingsCanvas(panel, { x: x0, y: y0, width, height, pixelRatio: k }), 0, 0);
@@ -384,7 +406,10 @@
     return {
       src: canvas.toDataURL('image/jpeg', 0.9),
       caption: '',
-      detail: `${files.length > 1 ? 'Photos' : 'Photo'}: ${shown.map((layer) => layer.name).join(', ')}.`,
+      detail: [
+        shown.length ? `${shown.length > 1 ? 'Photos' : 'Photo'}: ${shown.map((layer) => layer.name).join(', ')}.` : '',
+        loose.length ? (shown.length ? 'With drawings or text added beside the photos in Geolocator.' : 'Drawings or text made in Geolocator, without a photo.') : ''
+      ].filter(Boolean).join(' '),
       source: files.join('; ')
     };
   }
