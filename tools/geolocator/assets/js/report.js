@@ -307,26 +307,30 @@
 
   // The photos and their drawings as shown, cropped to the photos and drawn again at up to four
   // times the screen size so the figure is sharper than the panel.
-  // The photo the figure button is about: the one selected, or the one under a selected drawing.
-  function selectedPhoto() {
-    let id = selectedLayerId;
-    const sel = id == null && drawingRouter.selection();
-    if (sel && sel.panel.key === 'image') id = sel.shapes[0].getAttr('anchorLayerId');
-    return imageLayers.find((layer) => layer.id === id && layer.visible) || null;
+  // The photos the figure button is about: those selected (Shift adds more), or those under the
+  // selected drawings. Empty when nothing is selected, which means every photo shown.
+  function selectedPhotos() {
+    const ids = new Set(selectedLayerId == null ? [] : [selectedLayerId, ...alsoSelectedLayerIds]);
+    const sel = !ids.size && drawingRouter.selection();
+    if (sel && sel.panel.key === 'image') sel.shapes.forEach((shape) => ids.add(shape.getAttr('anchorLayerId')));
+    return imageLayers.filter((layer) => ids.has(layer.id) && layer.visible);
   }
 
   function syncPhotoFigureButton() {
     const button = $('photoFigureBtn');
     if (!button) return;
-    const photo = selectedPhoto();
-    button.textContent = photo ? `Add ${photo.name} to report` : 'Add photo view to report';
-    button.title = photo
-      ? 'Adds only this photo, with the drawings and pins on it, as it is framed now, to the report as a figure. Click an empty part of the panel to add every photo instead.'
-      : 'Adds every photo shown, with the drawings, as framed now, to the report as a figure. Select one photo first to add only that one.';
+    const photos = selectedPhotos();
+    // The label stays short: a long name is cut in the middle (keeping its end, often a number or
+    // extension) and given in full in the tooltip; several photos are counted.
+    const short = (name) => (name.length > 24 ? `${name.slice(0, 14)}…${name.slice(-8)}` : name);
+    button.textContent = photos.length > 1 ? `Add ${photos.length} photos to report` : photos.length ? `Add ${short(photos[0].name)} to report` : 'Add photo view to report';
+    button.title = photos.length
+      ? `Adds ${photos.map((layer) => layer.name).join(', ')}, with the drawings and pins on ${photos.length > 1 ? 'them' : 'it'}, as framed now, to the report as one figure. Shift-click photos to add or take out more; click an empty part of the panel to add every photo.`
+      : 'Adds every photo shown, with the drawings, as framed now, to the report as one figure. Select a photo first, and Shift-click others, to add only those.';
   }
 
-  async function capturePhoto(only = selectedPhoto()) {
-    const shown = only ? [only] : imageLayers.filter((layer) => layer.visible);
+  async function capturePhoto(chosen = selectedPhotos()) {
+    const shown = chosen.length ? chosen : imageLayers.filter((layer) => layer.visible);
     if (!shown.length) throw new Error('There is no photo to add. Add a photo on the right first.');
     const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     const placed = shown.map((layer) => {

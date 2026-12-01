@@ -1,6 +1,9 @@
 /* ========== IMAGE UPLOAD & LAYER MANAGEMENT ========== */
 let imageLayers = [];
 let selectedLayerId = null;
+// Photos added to the selection with Shift. Only selectedLayerId has handles and controls; the
+// others are selected for actions on several photos, such as one report figure.
+const alsoSelectedLayerIds = new Set();
 Object.defineProperty(window, 'imageLayers', {
   configurable: true,
   get: () => imageLayers
@@ -789,8 +792,8 @@ function updateLayersList() {
 
   [...imageLayers].reverse().forEach((layer) => {
     const div = document.createElement('div');
-    div.className = `layer-item ${selectedLayerId === layer.id ? 'active' : ''}`;
-    div.onclick = () => selectLayer(layer.id);
+    div.className = `layer-item ${selectedLayerId === layer.id || alsoSelectedLayerIds.has(layer.id) ? 'active' : ''}`;
+    div.onclick = (event) => selectLayer(layer.id, event.shiftKey);
 
     const canvas = document.createElement('canvas');
     canvas.width = 40;
@@ -860,8 +863,13 @@ function removeDrawingLayer(layerId, event) {
   drawingLayerRegistry.removeLayer(layerId);
 }
 
-function selectLayer(layerId) {
-  selectedLayerId = layerId;
+function selectLayer(layerId, add = false) {
+  if (add && selectedLayerId != null && selectedLayerId !== layerId) {
+    if (alsoSelectedLayerIds.has(layerId)) alsoSelectedLayerIds.delete(layerId); else alsoSelectedLayerIds.add(layerId);
+  } else if (!add || selectedLayerId == null) {
+    selectedLayerId = layerId;
+    alsoSelectedLayerIds.clear();
+  }
   // One thing is selected at a time: a photo, or drawings.
   if (window.drawingRouter) drawingRouter.konvaManager.clearSelections();
   updateLayersList();
@@ -1033,6 +1041,7 @@ async function removeLayer(layerId, event) {
   if (typeof removeStickyNotesForImageLayer === 'function') removeStickyNotesForImageLayer(layerId);
   imageLayers = imageLayers.filter(l => l.id !== layerId);
   if (selectedLayerId === layerId) selectedLayerId = null;
+  alsoSelectedLayerIds.delete(layerId);
   updateLayersList();
 
   if (imageLayers.length === 0) {
@@ -1044,8 +1053,9 @@ async function removeLayer(layerId, event) {
 }
 
 function deselectImageLayer() {
-  if (selectedLayerId == null) return;
+  if (selectedLayerId == null && !alsoSelectedLayerIds.size) return;
   selectedLayerId = null;
+  alsoSelectedLayerIds.clear();
   updateLayersList();
   redrawAllLayers();
 }
@@ -1076,7 +1086,7 @@ function redrawAllLayers() {
 
       ctx.restore();
 
-      if (layer.id === selectedLayerId) {
+      if (layer.id === selectedLayerId || alsoSelectedLayerIds.has(layer.id)) {
         ctx.save();
         ctx.globalAlpha = 1.0;
 
@@ -1097,7 +1107,7 @@ function redrawAllLayers() {
         ctx.lineWidth = Math.max(1, 2 / imageZoom);
 
         // Corner resize handles, and a turn handle on a stalk above the top edge. A locked photo has none.
-        const handles = layer.locked ? [] : [[layer.x, layer.y], [layer.x + w, layer.y], [layer.x, layer.y + h], [layer.x + w, layer.y + h], [layer.x + w / 2, layer.y - ROTATE_HANDLE_OFFSET / imageZoom]];
+        const handles = layer.locked || layer.id !== selectedLayerId ? [] : [[layer.x, layer.y], [layer.x + w, layer.y], [layer.x, layer.y + h], [layer.x + w, layer.y + h], [layer.x + w / 2, layer.y - ROTATE_HANDLE_OFFSET / imageZoom]];
         if (handles.length) {
           ctx.save();
           ctx.strokeStyle = '#9D2235';
@@ -1241,6 +1251,11 @@ function handleImageCanvasPointerDown(e) {
       if (!layer.visible) continue;
 
       if (worldToLayerCoords(coords.x, coords.y, layer)) {
+        // Shift adds the photo to the selection (or takes it out) without moving anything.
+        if (e.shiftKey) {
+          selectLayer(layer.id, true);
+          return;
+        }
         // A locked photo is part of the background: the press pans the view.
         if (layer.locked) break;
         isDraggingLayer = true;
