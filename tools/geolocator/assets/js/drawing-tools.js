@@ -205,7 +205,8 @@ class KonvaPanel {
     return this.transformer.nodes().filter((node) => this.shapes.has(node));
   }
 
-  setSelection(shapes) {
+  // keepPhotos: a Shift-click adds to what is selected, photos included (for a report figure).
+  setSelection(shapes, keepPhotos = false) {
     const next = shapes.filter((shape) => shape && this.shapes.has(shape) && !isShapeDestroyed(shape));
     const current = this.transformer.nodes();
     const changed = next.length !== current.length || next.some((shape, i) => shape !== current[i]);
@@ -217,7 +218,7 @@ class KonvaPanel {
     // Drawn at once, so the next press already hits the handles where they now are.
     if (changed) this.layer.draw(); else this.layer.batchDraw();
     if (changed && this.router && typeof this.router.handleSelectionChange === 'function') {
-      this.router.handleSelectionChange();
+      this.router.handleSelectionChange(keepPhotos);
     }
   }
 
@@ -349,7 +350,7 @@ class KonvaPanel {
       // Shift-click adds to or takes from the selection; a plain click selects only this shape.
       if (evt.evt && evt.evt.shiftKey && !pendingSunAssignment) {
         const current = this.selected();
-        this.setSelection(current.includes(shape) ? current.filter((other) => other !== shape) : [...current, shape]);
+        this.setSelection(current.includes(shape) ? current.filter((other) => other !== shape) : [...current, shape], true);
       } else {
         this.setSelection([shape]);
       }
@@ -886,7 +887,8 @@ class KonvaPanel {
   onClick(evt) {
     if (this.router.state.tool !== 'pan') return;
     if (evt.target === this.stage) {
-      if (this.pressedEmpty) this.setSelection([]);
+      // Shift-clicking a photo adds it to the selection, so the drawings selected stay selected.
+      if (this.pressedEmpty && !(evt.evt && evt.evt.shiftKey)) this.setSelection([]);
       this.forwardPointerEvent(evt, 'click');
     }
   }
@@ -2386,9 +2388,9 @@ class DrawingRouter {
     return null;
   }
 
-  handleSelectionChange() {
+  handleSelectionChange(keepPhotos = false) {
     const sel = this.selection();
-    if (sel && typeof window.deselectImageLayer === 'function') window.deselectImageLayer();
+    if (sel && !keepPhotos && typeof window.deselectImageLayer === 'function') window.deselectImageLayer();
     if (sel && sel.shapes.length === 1) this.reflectStyle(sel.shapes[0]);
     document.querySelectorAll('#selectionTools button').forEach((button) => { button.disabled = !sel; });
     if (typeof updateLayersList === 'function') updateLayersList();

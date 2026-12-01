@@ -870,8 +870,8 @@ function selectLayer(layerId, add = false) {
     selectedLayerId = layerId;
     alsoSelectedLayerIds.clear();
   }
-  // One thing is selected at a time: a photo, or drawings.
-  if (window.drawingRouter) drawingRouter.konvaManager.clearSelections();
+  // A plain click selects only this photo; Shift adds it to the drawings or photos selected.
+  if (window.drawingRouter && !add) drawingRouter.konvaManager.clearSelections();
   updateLayersList();
   redrawAllLayers();
 }

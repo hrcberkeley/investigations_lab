@@ -315,7 +315,7 @@
     const onPhoto = (shape) => imageLayers.some((layer) => layer.id === shape.getAttr('anchorLayerId'));
     const ids = new Set(selectedLayerId == null ? [] : [selectedLayerId, ...alsoSelectedLayerIds]);
     const loose = [];
-    const sel = !ids.size && drawingRouter.selection();
+    const sel = drawingRouter.selection();
     if (sel && sel.panel.key === 'image') sel.shapes.forEach((shape) => (onPhoto(shape) ? ids.add(shape.getAttr('anchorLayerId')) : loose.push(shape)));
     if (ids.size || loose.length) return { photos: imageLayers.filter((layer) => ids.has(layer.id) && layer.visible), loose, chosen: true };
     return { photos: imageLayers.filter((layer) => layer.visible), loose: panel ? panel.orderedShapes().filter((shape) => shape.visible() && !onPhoto(shape)) : [], chosen: false };
