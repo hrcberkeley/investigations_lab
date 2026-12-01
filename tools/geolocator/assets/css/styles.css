@@ -293,6 +293,8 @@ dialog::backdrop{background:rgba(8,17,31,.45)}
 .report-key th{text-align:left;font-size:11px;color:#555;border-bottom:1px solid #999;padding:4px 8px}
 .report-key td{vertical-align:top;border-bottom:1px solid #ddd;padding:6px 8px}
 .report-key tr{break-inside:avoid}
+.match-current{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.match-current[hidden]{display:none}
 .pin-badge{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 5px;border-radius:12px;color:#fff;font-weight:700;text-shadow:0 0 2px #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @page{size:A4 landscape;margin:12mm}
 @media print{

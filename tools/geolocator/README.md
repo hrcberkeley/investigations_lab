@@ -58,9 +58,10 @@ and which were placed by hand. When every pair relies on hand-placed points, the
 view and degrees per pixel are only roughly known, and the review says so. Parallax from moving the camera, zoom changes
 and lens distortion all show up as a worse fit.
 
-**Report** (top bar) builds a printable geolocation report. The Match tool places numbered
-pins: click a feature in the photo, then the same feature on the map in Draw mode, and both get
-the same number and colour. Add map to report and Add photo view to report keep the current
+**Report** (top bar) builds a printable geolocation report. The Match tool marks one feature
+everywhere it appears: every pin gets the number shown next to the tools (one per photo, one on
+the map; marking again moves it) until Next feature or M moves on, and clicking a pin returns
+to its feature. Add map to report and Add photo view to report keep the current
 view, with its drawings, as a figure; the map figure is drawn again from the tiles (so it works
 when the map is turned) with a north arrow, scale bar and attribution, and the photo figure
 records each file's SHA-256. The report page lists the figures, a key of the matched features

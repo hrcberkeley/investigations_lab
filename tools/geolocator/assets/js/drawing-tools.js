@@ -44,6 +44,45 @@ const TEXT_FONT = 'Inter, Arial, sans-serif';
 // A pin is a text item (so it is pinned, moved, recoloured, copied and saved like one) drawn as a
 // filled circle around its text. Each number takes the next colour, so a pair shares one.
 const PIN_COLOURS = ['#c8102e', '#1971c2', '#2f9e44', '#e8590c', '#7048e8', '#0c8599', '#a61e4d', '#5c940d'];
+// The feature the Match tool marks. It stays the same until Next feature (or M) moves on, or a
+// pin is clicked with the tool, so one feature can be marked on several photos and the map.
+const matchState = { label: null, colour: null };
+function allPins() {
+  return ['image', 'map-overlay'].flatMap((key) => {
+    const panel = drawingRouter.konvaManager.getPanel(key);
+    return panel ? panel.orderedShapes().filter((shape) => shape.getAttr('pin')) : [];
+  });
+}
+function nextFreeMatch() {
+  const used = new Set(allPins().map((shape) => shape.text()));
+  if (matchState.label) used.add(matchState.label);
+  let n = 1;
+  while (used.has(String(n))) n++;
+  return { label: String(n), colour: PIN_COLOURS[(n - 1) % PIN_COLOURS.length] };
+}
+function currentMatch() {
+  if (!matchState.label) Object.assign(matchState, nextFreeMatch());
+  return matchState;
+}
+function setMatchFeature(label, colour) {
+  Object.assign(matchState, { label, colour });
+  updateMatchUI();
+}
+function nextMatchFeature() {
+  Object.assign(matchState, nextFreeMatch());
+  updateMatchUI();
+}
+function updateMatchUI() {
+  const box = document.getElementById('matchCurrent');
+  if (!box) return;
+  box.hidden = drawingRouter.state.tool !== 'match';
+  if (box.hidden) return;
+  const { label, colour } = currentMatch();
+  const badge = document.getElementById('matchBadge');
+  badge.textContent = label;
+  badge.style.background = colour;
+}
+window.nextMatchFeature = nextMatchFeature;
 function drawPin(context, shape) {
   const c = context._context;
   const size = shape.fontSize();
@@ -641,15 +680,31 @@ class KonvaPanel {
 
     if (tool === 'match') {
       evt.cancelBubble = true;
+      // Clicking a pin makes its feature the one being marked.
+      if (evt.target !== this.stage && evt.target.getAttr('pin')) {
+        setMatchFeature(evt.target.text(), evt.target.fill());
+        return;
+      }
       const at = this.getPointerPosition(evt);
       if (!at) return;
-      // The lowest number this panel does not have yet: click the photo, then the map, and the
-      // two pins get the same number.
-      const used = new Set(this.orderedShapes().filter((shape) => shape.getAttr('pin')).map((shape) => shape.text()));
-      let n = 1;
-      while (used.has(String(n))) n++;
-      const pin = this.shapeFromState({ type: 'text', pin: true, fill: PIN_COLOURS[(n - 1) % PIN_COLOURS.length] });
-      pin.setAttrs({ text: String(n), fontSize: Math.max(1, Math.min(500, Math.round(16 / (this.viewportTransform.scaleX || 1)))) });
+      const { label, colour } = currentMatch();
+      const fontSize = Math.max(1, Math.min(500, Math.round(16 / (this.viewportTransform.scaleX || 1))));
+      // One pin per feature on each photo and one on the map: marking it again there moves it.
+      const photo = this.isImagePanel() && window.imageLayers
+        ? [...imageLayers].reverse().find((layer) => layer.visible && worldToLayerCoords(at.x, at.y, layer))
+        : null;
+      const existing = this.orderedShapes().find((shape) => shape.getAttr('pin') && shape.text() === label
+        && (!this.isImagePanel() || (shape.getAttr('anchorLayerId') || null) === (photo ? photo.id : null)));
+      if (existing) {
+        const before = this.serializeShape(existing);
+        existing.position({ x: at.x - existing.width() / 2, y: at.y - existing.height() / 2 });
+        this.settleShape(existing);
+        this.router.recordUpdate(this.key, existing, before, this.serializeShape(existing));
+        this.layer.batchDraw();
+        return;
+      }
+      const pin = this.shapeFromState({ type: 'text', pin: true, fill: colour });
+      pin.setAttrs({ text: label, fontSize });
       pin.position({ x: at.x - pin.width() / 2, y: at.y - pin.height() / 2 });
       this.addShape(pin);
       if (this.shouldTrackGeo()) this.captureGeoReference(pin);
@@ -2510,6 +2565,8 @@ class DrawingRouter {
       if (this.state.tool !== 'pan') selectTool('pan');
     } else if (arrows[key]) {
       handled = this.nudgeSelection(...arrows[key]);
+    } else if (tools[key] === 'match' && this.state.tool === 'match') {
+      nextMatchFeature();
     } else if (tools[key]) {
       selectTool(tools[key]);
     } else {
@@ -3148,6 +3205,7 @@ function selectTool(tool) {
     return;
   }
   drawingRouter.selectTool(tool);
+  updateMatchUI();
 }
 
 function selectColor(color) {

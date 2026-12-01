@@ -46,8 +46,11 @@
       if (!panel) return;
       panel.orderedShapes().filter((shape) => shape.getAttr('pin')).forEach((shape) => {
         const label = shape.text();
-        const pin = found.get(label) || { label, colour: shape.fill(), photo: false, latlng: null };
-        if (where === 'photo') pin.photo = true;
+        const pin = found.get(label) || { label, colour: shape.fill(), photos: [], latlng: null };
+        if (where === 'photo') {
+          const layer = imageLayers.find((candidate) => candidate.id === shape.getAttr('anchorLayerId'));
+          pin.photos.push(layer ? layer.name : 'outside the photos');
+        }
         // A map pin is placed by its corner; the feature is under its centre.
         else pin.latlng = map.containerPointToLatLng(L.point(shape.x() + shape.width() / 2, shape.y() + shape.height() / 2));
         found.set(label, pin);
@@ -405,7 +408,7 @@
     const feature = report.features[pin.label] || (report.features[pin.label] = { name: '', text: '' });
     const badge = el('span', { className: 'pin-badge', textContent: pin.label });
     badge.style.background = pin.colour;
-    const where = pin.photo && pin.latlng ? 'Photo and map' : pin.photo ? 'Photo only' : 'Map only';
+    const where = [...pin.photos, ...(pin.latlng ? ['map'] : [])].join(', ');
     return el('tr', {},
       el('td', {}, badge),
       el('td', {}, editable('div', feature, 'name', 'Name of the feature')),
@@ -447,7 +450,7 @@
           ? el('table', { className: 'report-key' },
             el('thead', {}, el('tr', {}, ...['', 'Feature', 'What matches', 'Marked on'].map((text) => el('th', { textContent: text })))),
             el('tbody', {}, ...list.map(keyRow)))
-          : el('p', { className: 'hint no-print', textContent: 'No Match pins yet. With the Match tool, the numbered circle at the end of the drawing tools, click a feature in the photo and then the same feature on the map (in Draw mode). Each pair is listed here.' })),
+          : el('p', { className: 'hint no-print', textContent: 'No Match pins yet. With the Match tool, the numbered circle at the end of the drawing tools, click a feature in each photo where it appears and on the map (in Draw mode). Each feature is listed here.' })),
       el('section', {},
         el('h2', { textContent: 'Limits' }),
         editable('p', report, 'limits', 'What this does not establish, and what could change the conclusion')),
