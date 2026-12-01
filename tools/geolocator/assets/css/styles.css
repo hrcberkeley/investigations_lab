@@ -106,7 +106,7 @@ fieldset.plain legend{font-size:13px;font-weight:600;color:var(--muted);padding:
 .leaflet-control-geocoder{border:1px solid var(--line-2)!important;box-shadow:none!important}
 .leaflet-control-geocoder-form input{width:min(240px,40vw);font:inherit;font-size:13.5px}
 /* Map background switch, under the place search */
-.leaflet-control.basemap{background:var(--surface);border-color:var(--line-2)}
+.leaflet-control.basemap{background:var(--surface);border-color:var(--line-2);flex-wrap:wrap;max-width:calc(100% - 20px)}
 /* Geoman's buttons only draw the search area of Road angles; the Draw mode uses the toolbar under the photo. */
 body:not([data-mode=angles]) .leaflet-pm-toolbar{display:none}
 .leaflet-popup-content{min-width:220px;font-family:var(--sans);font-size:13px}
@@ -263,3 +263,47 @@ dialog::backdrop{background:rgba(8,17,31,.45)}
 .stitch-editor{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
 .stitch-edit-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stitch-edit-canvas{width:100%;cursor:crosshair;border:1px solid var(--line);display:block}
+
+/* Report: figure buttons on the workbench, and the page that prints */
+.map-report-btn{position:absolute;right:10px;bottom:56px;z-index:1100}
+.report{position:fixed;inset:0;z-index:5000;overflow:auto;background:var(--bg)}
+.report[hidden]{display:none}
+.report-bar{position:sticky;top:0;z-index:1;display:flex;gap:12px;align-items:center;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.report-bar .sp{flex:1}
+.report-page{max-width:1100px;margin:20px auto;padding:28px 32px;background:#fff;color:#111;border:1px solid var(--line)}
+.report-page h1{margin:0 0 6px;font-size:28px;line-height:1.15}
+.report-page h2{margin:22px 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.report-page .lead{margin:0;font-size:15px;color:#333}
+.report-page .meta{white-space:pre-line;margin:2px 0 0;font-size:11px;color:#555;overflow-wrap:anywhere}
+.report-page .edit{outline:0;border-radius:3px;white-space:pre-wrap;min-width:8ch}
+.report-page .edit:hover,.report-page .edit:focus{background:#f1f5fb}
+.report-page .edit:empty::before{content:attr(data-placeholder);color:#8a8a8a}
+.report-page span.edit{display:inline-block}
+.report-verdict{margin-top:16px;padding:4px 16px 10px;border-left:4px solid var(--pri);background:#f5f6f8;break-inside:avoid}
+.report-verdict .confidence{font:inherit;font-weight:700;padding:3px 6px}
+.report-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;margin-top:20px;align-items:start}
+.report-figures figure{margin:0;break-inside:avoid}
+.report-figures img{display:block;width:100%;border:1px solid #bbb}
+.report-figures figcaption{margin-top:6px}
+.report-figures .row{margin-top:6px}
+.report-key{width:100%;border-collapse:collapse}
+.report-key th{text-align:left;font-size:11px;color:#555;border-bottom:1px solid #999;padding:4px 8px}
+.report-key td{vertical-align:top;border-bottom:1px solid #ddd;padding:6px 8px}
+.report-key tr{break-inside:avoid}
+.pin-badge{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 5px;border-radius:12px;color:#fff;font-weight:700;text-shadow:0 0 2px #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@page{size:A4 landscape;margin:12mm}
+@media print{
+  html,body{height:auto;overflow:visible;background:#fff}
+  body.report-open>:not(#reportView){display:none!important}
+  .report{position:static;overflow:visible}
+  .report-bar,.no-print{display:none!important}
+  .report-page{max-width:none;margin:0;padding:0;border:0}
+  /* Side by side as inline blocks, which never split across pages the way grid items do. */
+  .report-figures{display:block}
+  .report-figures figure{display:inline-block;width:48.5%;margin:0 1% 5mm 0;vertical-align:top}
+  .report-figures img{width:auto;max-width:100%;max-height:110mm}
+  .report-page h2{break-after:avoid}
+  .report-page .edit:empty,.confidence[data-set=""]{display:none}
+  .report-verdict{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .report-verdict .confidence{appearance:none;-webkit-appearance:none;border:0;padding:0;background:none;color:#111}
+}

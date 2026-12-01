@@ -48,6 +48,7 @@ function restoreLOSMode() {
   }
 
   updateLOSStatus();
+  if (losPointA && losPointB && document.getElementById('losProfile').hidden) updateTerrainProfile();
   losDetachedView = '2d';
   losMarkerAWasVisible = false;
   losMarkerBWasVisible = false;
@@ -165,6 +166,7 @@ function handleLOSClick(latlng) {
     losMarkerB = L.marker(latlng, {
       icon: LeafletIconAssets.createIcon('blue')
     }).addTo(map).bindPopup('Target');
+    if (typeof markProjectDirty === 'function') markProjectDirty();
 
     losLine = L.polyline([losPointA, losPointB], {
       color: '#c8102e',
@@ -174,13 +176,31 @@ function handleLOSClick(latlng) {
     }).addTo(map);
 
     updateLOSStatus();
-    updateTerrainProfile();
-    initialize3DView();
+    // Points restored from a project in another mode wait until Line of sight is opened, so the
+    // elevation server is only contacted for a check the user is looking at.
+    if (mapMode === 'los') {
+      updateTerrainProfile();
+      initialize3DView();
+    }
   } else {
     clearLineOfSight();
     handleLOSClick(latlng);
   }
 }
+
+// The check as project files keep it: the two points and the two heights.
+const LosState = {
+  get: () => (losPointA && losPointB ? { a: [losPointA.lat, losPointA.lng], b: [losPointB.lat, losPointB.lng], eye: readHeight('losObserverHeight'), target: readHeight('losTargetHeight') } : null),
+  set(state) {
+    clearLineOfSight();
+    if (!state) return;
+    document.getElementById('losObserverHeight').value = state.eye;
+    document.getElementById('losTargetHeight').value = state.target;
+    handleLOSClick(L.latLng(state.a));
+    handleLOSClick(L.latLng(state.b));
+    if (mapMode !== 'los') detachLOSMode();
+  }
+};
 
 function clearLineOfSight() {
   losPointA = null;
@@ -216,6 +236,7 @@ function clearLineOfSight() {
   profileRequest++;
   updateTerrainProfile();
   updateLOSStatus();
+  if (typeof markProjectDirty === 'function') markProjectDirty();
   losMarkerAWasVisible = false;
   losMarkerBWasVisible = false;
   losLineWasVisible = false;
@@ -234,10 +255,10 @@ const DEM_ATTRIBUTION = '<a href="https://mapterhorn.com/attribution" target="_b
 
 function build3DStyle() {
   const satellite = currentLayer === 'satellite';
-  const google = currentLayer === 'google';
+  const google = currentLayer === 'google' || currentLayer === 'googlemap';
   const sources = {
     base: google
-      ? { type: 'raster', tileSize: 256, maxzoom: 21, tiles: ['0', '1', '2', '3'].map(s => `https://mt${s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}`), attribution: 'Imagery &copy; Google' }
+      ? { type: 'raster', tileSize: 256, maxzoom: 21, tiles: ['0', '1', '2', '3'].map(s => `https://mt${s}.google.com/vt/lyrs=${currentLayer === 'googlemap' ? 'm' : 's'}&x={x}&y={y}&z={z}`), attribution: '&copy; Google' }
       : satellite
       ? { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagery &copy; Esri' }
       : { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '&copy; OpenStreetMap contributors' },

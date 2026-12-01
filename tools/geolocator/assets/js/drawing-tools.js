@@ -40,6 +40,30 @@ const POINT_SHAPES = ['line', 'arrow', 'polygon', 'freehand'];
 const ALL_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right', 'top-center', 'bottom-center'];
 const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const TEXT_FONT = 'Inter, Arial, sans-serif';
+// Match pins: a numbered badge placed on a feature in the photo and on the same feature on the map.
+// A pin is a text item (so it is pinned, moved, recoloured, copied and saved like one) drawn as a
+// filled circle around its text. Each number takes the next colour, so a pair shares one.
+const PIN_COLOURS = ['#c8102e', '#1971c2', '#2f9e44', '#e8590c', '#7048e8', '#0c8599', '#a61e4d', '#5c940d'];
+function drawPin(context, shape) {
+  const c = context._context;
+  const size = shape.fontSize();
+  const x = shape.width() / 2;
+  const y = shape.height() / 2;
+  const rgb = (/^#[0-9a-f]{6}$/i.test(shape.fill()) ? shape.fill() : '#000000').match(/\w\w/g).map((h) => parseInt(h, 16));
+  const dark = rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 < 160;
+  c.beginPath();
+  c.arc(x, y, Math.max(shape.width(), shape.height()) / 2 + size * 0.2, 0, Math.PI * 2);
+  c.fillStyle = shape.fill();
+  c.fill();
+  c.lineWidth = size * 0.12;
+  c.strokeStyle = '#fff';
+  c.stroke();
+  c.fillStyle = dark ? '#fff' : '#111';
+  c.font = `bold ${size}px ${TEXT_FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(shape.text(), x, y + size * 0.06);
+}
 
 class KonvaPanel {
   constructor(key, container, router, options = {}) {
@@ -212,7 +236,9 @@ class KonvaPanel {
     }
     // Text carries a pale outline so it reads over a photo or satellite imagery.
     if (state.type === 'text') {
-      return new Konva.Text({ ...common, fontFamily: TEXT_FONT, lineHeight: 1.2, stroke: 'rgba(255,255,255,0.85)', strokeWidth: 3, lineJoin: 'round', fillAfterStrokeEnabled: true });
+      const text = new Konva.Text({ ...common, fontFamily: TEXT_FONT, lineHeight: 1.2, stroke: 'rgba(255,255,255,0.85)', strokeWidth: 3, lineJoin: 'round', fillAfterStrokeEnabled: true });
+      if (state.pin) text.setAttrs({ pin: true, fontStyle: 'bold', sceneFunc: drawPin });
+      return text;
     }
     return null;
   }
@@ -405,7 +431,7 @@ class KonvaPanel {
         result = { ...common, points: [...shape.points()] };
         break;
       case 'text':
-        result = { ...common, stroke: undefined, strokeWidth: undefined, dash: undefined, x: shape.x(), y: shape.y(), text: shape.text(), fontSize: shape.fontSize() };
+        result = { ...common, stroke: undefined, strokeWidth: undefined, dash: undefined, x: shape.x(), y: shape.y(), text: shape.text(), fontSize: shape.fontSize(), pin: shape.getAttr('pin') || undefined };
         break;
       default:
         result = null;
@@ -610,6 +636,25 @@ class KonvaPanel {
       if (pos && typeof createStickyNote === 'function') {
         createStickyNote(pos.x, pos.y, this.container, this.key);
       }
+      return;
+    }
+
+    if (tool === 'match') {
+      evt.cancelBubble = true;
+      const at = this.getPointerPosition(evt);
+      if (!at) return;
+      // The lowest number this panel does not have yet: click the photo, then the map, and the
+      // two pins get the same number.
+      const used = new Set(this.orderedShapes().filter((shape) => shape.getAttr('pin')).map((shape) => shape.text()));
+      let n = 1;
+      while (used.has(String(n))) n++;
+      const pin = this.shapeFromState({ type: 'text', pin: true, fill: PIN_COLOURS[(n - 1) % PIN_COLOURS.length] });
+      pin.setAttrs({ text: String(n), fontSize: Math.max(1, Math.min(500, Math.round(16 / (this.viewportTransform.scaleX || 1)))) });
+      pin.position({ x: at.x - pin.width() / 2, y: at.y - pin.height() / 2 });
+      this.addShape(pin);
+      if (this.shouldTrackGeo()) this.captureGeoReference(pin);
+      if (this.isImagePanel()) this.captureImageLayerReference(pin);
+      this.router.recordAdd(this.key, pin);
       return;
     }
 
@@ -2273,7 +2318,7 @@ class DrawingRouter {
   }
 
   isDrawingTool(tool = this.state.tool) {
-    return ['rect', 'polygon', 'circle', 'line', 'ellipse', 'arrow', 'freehand', 'text'].includes(tool);
+    return ['rect', 'polygon', 'circle', 'line', 'ellipse', 'arrow', 'freehand', 'text', 'match'].includes(tool);
   }
 
   /* ----- Selection: what the toolbar, the keyboard and the layers list act on ----- */
@@ -2443,7 +2488,7 @@ class DrawingRouter {
     const key = evt.key.length === 1 ? evt.key.toLowerCase() : evt.key;
     const step = evt.shiftKey ? 10 : 1;
     const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    const tools = { v: 'pan', r: 'rect', c: 'circle', e: 'ellipse', l: 'line', a: 'arrow', g: 'polygon', p: 'freehand', t: 'text', n: 'note' };
+    const tools = { v: 'pan', r: 'rect', c: 'circle', e: 'ellipse', l: 'line', a: 'arrow', g: 'polygon', p: 'freehand', t: 'text', n: 'note', m: 'match' };
     let handled = true;
     if (mod && key === 'z') {
       if (evt.shiftKey) this.redo(); else this.undo();

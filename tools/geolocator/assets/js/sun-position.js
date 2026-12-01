@@ -139,7 +139,26 @@ if (typeof document !== 'undefined') (function() {
     $('status').textContent = '';
     drawSun();
     if ($('sunCandidates').childElementCount) findSunCandidates();
+    markProjectDirty();
   }
+
+  // The check as project files keep it: the point and the fields. Results are computed again.
+  window.SunState = {
+    get: () => (sunPoint ? { point: [sunPoint.lat, sunPoint.lng], date: $('sunDate').value, time: $('sunTime').value, offset: readOffset(), bearing: $('shadowBearing').value } : null),
+    set(state) {
+      sunPoint = state ? L.latLng(state.point) : null;
+      sunLayer.clearLayers();
+      $('sunCandidates').replaceChildren();
+      $('sunReadout').textContent = 'Click the map to place the point.';
+      if (!state) return;
+      $('sunDate').value = state.date;
+      $('sunTime').value = state.time;
+      $('sunUtcOffset').value = String(state.offset);
+      $('shadowBearing').value = state.bearing;
+      offsetTouched = true;
+      if (mapMode === 'sun') restoreSunMode(); else drawSun();
+    }
+  };
 
   function findSunCandidates() {
     const out = $('sunCandidates');
@@ -221,8 +240,9 @@ if (typeof document !== 'undefined') (function() {
   $('sunDate').value = today();
   $('sunTime').value = '12:00';
   $('sunUtcOffset').value = '0';
-  $('sunUtcOffset').addEventListener('input', () => { offsetTouched = true; drawSun(); });
-  ['sunDate', 'sunTime'].forEach((id) => $(id).addEventListener('change', drawSun));
+  $('sunUtcOffset').addEventListener('input', () => { offsetTouched = true; drawSun(); markProjectDirty(); });
+  ['sunDate', 'sunTime'].forEach((id) => $(id).addEventListener('change', () => { drawSun(); markProjectDirty(); }));
+  $('shadowBearing').addEventListener('change', () => markProjectDirty());
   $('shadowBearing').addEventListener('keydown', (e) => { if (e.key === 'Enter') findSunCandidates(); });
   map.on('zoomend', () => { if (mapMode === 'sun') drawSun(); });
 

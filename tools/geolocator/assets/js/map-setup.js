@@ -74,6 +74,7 @@ new L.Control.RotationControl({ position: 'bottomleft' }).addTo(map);
 
 let currentLayer = 'street';
 const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  crossOrigin: 'anonymous', // so report figures can reuse the cached tiles
   attribution: '&copy; OpenStreetMap contributors',
   // Scale the zoom 19 tiles up at zoom 20 instead of showing a blank map.
   maxNativeZoom: 19,
@@ -81,6 +82,7 @@ const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.
 }).addTo(map);
 
 const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  crossOrigin: 'anonymous', // so report figures can reuse the cached tiles
   attribution: '&copy; Esri',
   maxNativeZoom: 19,
   maxZoom: 20
@@ -90,12 +92,23 @@ const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/
 // investigators look. It is an unofficial tile endpoint (not the Maps API), so it
 // can stop working without notice, and Google sees the area being viewed.
 const googleSatelliteLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+  crossOrigin: 'anonymous', // so report figures can reuse the cached tiles
   attribution: 'Imagery &copy; Google',
   subdomains: '0123',
   maxZoom: 21
 });
 
+// Google's road map, from the same unofficial endpoint: its place names, businesses and house
+// numbers often differ from OpenStreetMap's, which helps when matching signs in a photo.
+const googleMapLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+  crossOrigin: 'anonymous', // so report figures can reuse the cached tiles
+  attribution: 'Map data &copy; Google',
+  subdomains: '0123',
+  maxZoom: 21
+});
+
 const labelsOverlay = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}.png', {
+  crossOrigin: 'anonymous', // so report figures can reuse the cached tiles
   attribution: '&copy; OpenStreetMap contributors, &copy; CARTO',
   subdomains: 'abcd',
   maxZoom: 20,
@@ -126,7 +139,8 @@ L.Control.Basemap = L.Control.extend({
     [
       ['layerStreet', 'street', 'Street map', 'OpenStreetMap'],
       ['layerSatellite', 'satellite', 'Satellite', 'Esri World Imagery, with labels from CARTO. The capture date varies by area.'],
-      ['layerGoogle', 'google', 'Google', 'Google satellite, often sharper or more recent. Google sees the area you view, and this unofficial source may stop working without notice.']
+      ['layerGoogleMap', 'googlemap', 'Google map', 'Google Maps road map, with its own place names and businesses. Google sees the area you view, and this unofficial source may stop working without notice.'],
+      ['layerGoogle', 'google', 'Google satellite', 'Google satellite, often sharper or more recent. Google sees the area you view, and this unofficial source may stop working without notice.']
     ].forEach(([id, key, label, title]) => {
       const button = L.DomUtil.create('button', key === 'street' ? 'on' : '', container);
       button.type = 'button';
@@ -146,7 +160,7 @@ L.control.zoom({ position: 'topleft' }).addTo(map);
 function setMapLayer(layer) {
   // L2: guard each removal — removeLayer on a non-member is a no-op in Leaflet
   // but noisy if anyone ever turns on debug logging.
-  [streetLayer, satelliteLayer, googleSatelliteLayer].forEach(l => {
+  [streetLayer, satelliteLayer, googleSatelliteLayer, googleMapLayer].forEach(l => {
     if (map.hasLayer(l)) map.removeLayer(l);
   });
   if (map.hasLayer(labelsOverlay)) map.removeLayer(labelsOverlay);
@@ -158,11 +172,13 @@ function setMapLayer(layer) {
     labelsOverlay.addTo(map);
   } else if (layer === 'google') {
     map.addLayer(googleSatelliteLayer);
+  } else if (layer === 'googlemap') {
+    map.addLayer(googleMapLayer);
   }
   
   currentLayer = layer;
   
-  [['layerStreet', 'street'], ['layerSatellite', 'satellite'], ['layerGoogle', 'google']].forEach(([id, key]) => {
+  [['layerStreet', 'street'], ['layerSatellite', 'satellite'], ['layerGoogleMap', 'googlemap'], ['layerGoogle', 'google']].forEach(([id, key]) => {
     const button = document.getElementById(id);
     button.classList.toggle('on', layer === key);
     button.setAttribute('aria-pressed', String(layer === key));

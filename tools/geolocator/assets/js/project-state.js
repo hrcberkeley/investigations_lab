@@ -142,7 +142,9 @@
       })),
       drawings: serializeKonvaDrawings(refLng),
       mapDrawings: serializeMapDrawings(refLng),
-      notes: serializeNotes(refLng)
+      notes: serializeNotes(refLng),
+      report: window.GeolocatorReport ? GeolocatorReport.get() : undefined,
+      tools: typeof LosState !== 'undefined' && window.SunState ? { los: LosState.get(), sun: SunState.get() } : undefined
     };
   }
 
@@ -346,6 +348,27 @@
       if (item.anchorLayerId != null && (!Number.isSafeInteger(item.anchorLayerId) || item.anchorLayerId < 1)) throw new Error('The project has an invalid note anchor.');
       if (item.anchorLocalPoint != null && (!finite(item.anchorLocalPoint.x) || !finite(item.anchorLocalPoint.y))) throw new Error('The project has an invalid note anchor position.');
     });
+    const point = (value) => Array.isArray(value) && value.length === 2 && finite(value[0], 90) && finite(value[1], 540);
+    const los = project.tools?.los;
+    if (los != null && !(point(los.a) && point(los.b) && finite(los.eye, 100000) && los.eye >= 0 && finite(los.target, 100000) && los.target >= 0)) throw new Error('The project has an invalid line of sight.');
+    const sun = project.tools?.sun;
+    if (sun != null && !(point(sun.point) && /^\d{4}-\d\d-\d\d$/.test(sun.date) && /^\d\d:\d\d$/.test(sun.time) && finite(sun.offset, 14) && typeof sun.bearing === 'string' && /^[\d.]{0,10}$/.test(sun.bearing))) throw new Error('The project has an invalid sun check.');
+    if (project.report != null) {
+      const report = project.report;
+      const text = (value, max) => value == null || (typeof value === 'string' && value.length <= max);
+      if (typeof report !== 'object' || !['title', 'claim', 'conclusion', 'confidence', 'limits', 'author'].every((key) => text(report[key], 20000))) throw new Error('The project has an invalid report.');
+      if (report.exhibits != null && (!Array.isArray(report.exhibits) || report.exhibits.length > 40)) throw new Error('The project has too many report figures.');
+      let figureBytes = 0;
+      (report.exhibits || []).forEach((item) => {
+        if (!item || typeof item.src !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.src) || !text(item.caption, 5000) || !text(item.detail, 5000) || !text(item.source, 5000)) throw new Error('The project has an invalid report figure.');
+        figureBytes += item.src.length * 0.75;
+      });
+      if (figureBytes > MAX_PROJECT_IMAGE_BYTES) throw new Error('Report figures exceed the 45 MB limit.');
+      if (report.features != null) {
+        const entries = typeof report.features === 'object' ? Object.entries(report.features) : null;
+        if (!entries || entries.length > 500 || entries.some(([key, item]) => key.length > 100 || !item || !text(item.name, 300) || !text(item.text, 5000))) throw new Error('The project has an invalid report key.');
+      }
+    }
     if (project.map?.center != null && (!Array.isArray(project.map.center) || project.map.center.length !== 2 || !finite(project.map.center[0], 90) || !finite(project.map.center[1], 540))) throw new Error('The project has an invalid map center.');
     if (project.map?.zoom != null && (!finite(project.map.zoom, 30) || project.map.zoom < 0)) throw new Error('The project has an invalid map zoom.');
     if (project.map?.mode != null && !['map', 'places', 'ground', 'draw', 'sun', 'los', 'angles'].includes(project.map.mode)) throw new Error('The project has an invalid map mode.');
@@ -386,6 +409,7 @@
       restoreMapDrawings(project.mapDrawings);
       restoreKonvaDrawings(project.drawings);
       restoreNotes(project.notes);
+      if (window.GeolocatorReport) GeolocatorReport.set(project.report);
       updateLayersList();
 
       if (Array.isArray(project.map?.center) && project.map.center.length === 2) {
@@ -393,6 +417,10 @@
         if (typeof map.setBearing === 'function') map.setBearing(Number(project.map.bearing) || 0);
       }
       if (project.map?.mode && typeof setMapMode === 'function' && project.map.mode !== mapMode) setMapMode(project.map.mode);
+
+      // After the mode is set: each check shows itself only in its own mode.
+      if (typeof LosState !== 'undefined') LosState.set(project.tools?.los || null);
+      if (window.SunState) SunState.set(project.tools?.sun || null);
 
       drawingRouter.undoStack = [];
       drawingRouter.redoStack = [];

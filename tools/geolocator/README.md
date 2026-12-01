@@ -9,7 +9,7 @@ no backend, no build step, no framework.
 
 The page opens in the **Map** mode, where clicking the map only moves it and the side panel
 introduces the tools. Place search sits at the top left of the map, with the background
-switch (street map, Esri satellite, Google satellite) under it. The side panel can
+switch (street map, Esri satellite, Google map, Google satellite) under it. The side panel can
 be hidden with the button next to the logo; it opens again by itself when a tool needs its
 settings or results.
 
@@ -58,6 +58,22 @@ and which were placed by hand. When every pair relies on hand-placed points, the
 view and degrees per pixel are only roughly known, and the review says so. Parallax from moving the camera, zoom changes
 and lens distortion all show up as a worse fit.
 
+**Report** (top bar) builds a printable geolocation report. The Match tool places numbered
+pins: click a feature in the photo, then the same feature on the map in Draw mode, and both get
+the same number and colour. Add map to report and Add photo view to report keep the current
+view, with its drawings, as a figure; the map figure is drawn again from the tiles (so it works
+when the map is turned) with a north arrow, scale bar and attribution, and the photo figure
+records each file's SHA-256. The report page lists the figures, a key of the matched features
+with their coordinates, the camera position (a map pin renamed C), and editable fields for the
+claim, conclusion, confidence, limits and author. It prints through the browser (A4 landscape)
+and is saved with the project. A map figure shows what the map shows, so one added in Line of
+sight, Sun or Places carries that check: the sightline with the terrain profile and verdict,
+the sun and shadow lines with the matching times, or the place pins with their counts. An open
+Panoramax photo can be added with its credit and link. The Line of sight points and the Sun
+settings are saved with the project; their results are computed again, and the elevation
+server is contacted again only when Line of sight is opened. Sticky notes, Google Street View
+and the 3D view are not in figures.
+
 ## What the page contacts
 
 Photos, drawings and notes never leave the browser unless you save a project file.
@@ -67,7 +83,7 @@ The map does fetch data, and each request reveals the area being viewed:
 | --- | --- |
 | `tile.openstreetmap.org` | Street map tiles |
 | `server.arcgisonline.com` (Esri) and `basemaps.cartocdn.com` (CARTO) | Satellite imagery and its labels |
-| `mt0`–`mt3.google.com` (Google) | Google satellite imagery, only when you choose that background. This is Google's unofficial tile endpoint rather than the Maps API, so it may stop working without notice |
+| `mt0`–`mt3.google.com` (Google) | Google's road map or satellite imagery, only when you choose one of those backgrounds. This is Google's unofficial tile endpoint rather than the Maps API, so it may stop working without notice |
 | `nominatim.openstreetmap.org` | The place search box |
 | `overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems` | Places and Road angles, tried in that order, each with its own 20 s limit |
 | `api.panoramax.xyz`, `panoramax.openstreetmap.fr`, `panoramax.ign.fr` and the Panoramax instance holding each photo | Street level |
