@@ -6,9 +6,9 @@
   const $ = (id) => document.getElementById(id);
   const MAP_SCALE = 2; // figure pixels per screen pixel, so drawings stay sharp in print
   const MAX_FIGURES = 40;
-  const TEXT_FIELDS = ['title', 'claim', 'conclusion', 'confidence', 'limits', 'author'];
+  const TEXT_FIELDS = ['title', 'claim', 'conclusion', 'confidence', 'methodology', 'limits', 'author'];
   const CONFIDENCE = ['Confirmed', 'Probable', 'Possible', 'Not established'];
-  const blank = () => ({ title: '', claim: '', conclusion: '', confidence: '', limits: '', author: '', exhibits: [], features: Object.create(null) });
+  const blank = () => ({ title: '', claim: '', conclusion: '', confidence: '', methodology: '', limits: '', author: '', exhibits: [], features: Object.create(null) });
   let report = blank();
 
   function el(tag, props, ...children) {
@@ -307,8 +307,26 @@
 
   // The photos and their drawings as shown, cropped to the photos and drawn again at up to four
   // times the screen size so the figure is sharper than the panel.
-  async function capturePhoto() {
-    const shown = imageLayers.filter((layer) => layer.visible);
+  // The photo the figure button is about: the one selected, or the one under a selected drawing.
+  function selectedPhoto() {
+    let id = selectedLayerId;
+    const sel = id == null && drawingRouter.selection();
+    if (sel && sel.panel.key === 'image') id = sel.shapes[0].getAttr('anchorLayerId');
+    return imageLayers.find((layer) => layer.id === id && layer.visible) || null;
+  }
+
+  function syncPhotoFigureButton() {
+    const button = $('photoFigureBtn');
+    if (!button) return;
+    const photo = selectedPhoto();
+    button.textContent = photo ? `Add ${photo.name} to report` : 'Add photo view to report';
+    button.title = photo
+      ? 'Adds only this photo, with the drawings and pins on it, as it is framed now, to the report as a figure. Click an empty part of the panel to add every photo instead.'
+      : 'Adds every photo shown, with the drawings, as framed now, to the report as a figure. Select one photo first to add only that one.';
+  }
+
+  async function capturePhoto(only = selectedPhoto()) {
+    const shown = only ? [only] : imageLayers.filter((layer) => layer.visible);
     if (!shown.length) throw new Error('There is no photo to add. Add a photo on the right first.');
     const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     const placed = shown.map((layer) => {
@@ -343,8 +361,17 @@
       c.restore();
     });
     c.setTransform(1, 0, 0, 1, 0, 0);
+    // With one photo chosen, the others and their drawings are hidden for a moment, the way Hide
+    // in the Layers list does it, so the figure holds only that photo's marks.
+    const others = imageLayers.filter((layer) => layer.visible && !shown.includes(layer));
+    const setShown = (visible) => others.forEach((layer) => { layer.visible = visible; syncDrawingsWithLayer(layer.id); });
     const panel = drawingRouter.konvaManager.getPanel('image');
-    if (panel) c.drawImage(drawingsCanvas(panel, { x: x0, y: y0, width, height, pixelRatio: k }), 0, 0);
+    setShown(false);
+    try {
+      if (panel) c.drawImage(drawingsCanvas(panel, { x: x0, y: y0, width, height, pixelRatio: k }), 0, 0);
+    } finally {
+      setShown(true);
+    }
 
     const files = [];
     for (const { layer } of placed) {
@@ -429,6 +456,7 @@
     confidence.dataset.set = confidence.value;
     confidence.setAttribute('aria-label', 'Confidence in the conclusion');
 
+    const draft = el('button', { className: 'btn sm no-print', type: 'button', textContent: 'Draft from this project', title: 'Writes a first version from the figures, photos and Match pins, for you to edit', onclick: draftMethodology });
     const sources = [...new Set(report.exhibits.flatMap((exhibit) => exhibit.source.split('\n')).filter(Boolean))];
     page.replaceChildren(
       editable('h1', report, 'title', 'Title of the report'),
@@ -440,6 +468,10 @@
         camera
           ? el('p', {}, el('b', { textContent: 'Camera position: ' }), `${degrees(map.wrapLatLng(camera.latlng))} (latitude, longitude, WGS 84)`)
           : el('p', { className: 'hint no-print', textContent: 'To give the camera position here, place a Match pin on the map where the camera stood, then double-click it and rename it C.' })),
+      el('section', {},
+        el('h2', { textContent: 'Methodology' }),
+        editable('p', report, 'methodology', 'How the location was tested: what was compared, with which imagery and data, and which checks were made'),
+        draft),
       el('section', { className: 'report-figures' },
         ...(report.exhibits.length
           ? report.exhibits.map(figure)
@@ -459,6 +491,39 @@
         sources.length ? el('ul', {}, ...sources.map((text) => el('li', { textContent: text }))) : null,
         editable('p', report, 'author', 'Prepared by'),
         el('p', { className: 'meta', textContent: `Prepared with Geolocator (Investigations Lab). Printed ${new Date().toISOString().slice(0, 10)}.` })));
+  }
+
+  // A first version of the methodology, from what the project holds. Only what can be read from
+  // the figures and pins is stated; the rest is for the author to add.
+  async function draftMethodology() {
+    if (report.methodology && !await confirmAction('Replace the methodology text with a new draft from this project?', 'Replace')) return;
+    const sources = report.exhibits.map((exhibit) => exhibit.source).join('\n');
+    const has = (text) => sources.includes(text);
+    const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0] || '');
+    const photos = imageLayers.filter((layer) => !/protractor/i.test(layer.name)).map((layer) => layer.name);
+    const backgrounds = ['OpenStreetMap street map', 'Esri World Imagery', 'Google Maps road map', 'Google satellite imagery'].filter(has);
+    const features = pins().filter((pin) => pin.label.toUpperCase() !== 'C');
+    const both = features.filter((pin) => pin.photos.length && pin.latlng);
+    const dates = [...new Set(sources.match(/fetched \d{4}-\d\d-\d\d/g) || [])].map((text) => text.slice(8));
+    const parts = [];
+    if (photos.length || backgrounds.length) {
+      parts.push(`${photos.length ? `The ${photos.length > 1 ? 'photos' : 'photo'} ${list(photos)} ${photos.length > 1 ? 'were' : 'was'}` : 'The material was'} compared with ${backgrounds.length ? list(backgrounds) : 'map imagery'} in Geolocator.`);
+    }
+    if (features.length) {
+      parts.push(`${features.length} ${features.length > 1 ? 'features' : 'feature'} visible in the ${photos.length > 1 ? 'photos' : 'photo'} ${features.length > 1 ? 'were' : 'was'} identified${both.length ? `, ${both.length} of them also on the map` : ''}. Each is numbered alike in the figures and listed under Matched features with its position.`);
+    }
+    if (has('Mapterhorn')) parts.push('Line of sight between the camera position and the target was checked against the Mapterhorn elevation model (about 20 m per pixel). It represents bare terrain, without buildings or trees, and allows for the curve of the Earth and normal refraction.');
+    if (has('SunCalc')) parts.push('The position of the sun and the direction of shadows were computed with SunCalc for the place and the date and time stated in the figure, to compare with the shadows in the material.');
+    if (has('Overpass')) parts.push('Features mapped in OpenStreetMap around the location were listed through the Overpass API. OpenStreetMap is only as complete as local mapping.');
+    if (has('Panoramax')) parts.push('Street-level photos published on Panoramax near the location were compared with the material; each is credited in its figure.');
+    if (dates.length) parts.push(`Map tiles and data were retrieved on ${list(dates)}. The capture date of satellite imagery varies by area and is not always known.`);
+    if (!parts.length) {
+      showToast('There is nothing to draft from yet. Add figures or Match pins first.', { type: 'error' });
+      return;
+    }
+    report.methodology = parts.join('\n\n');
+    changed();
+    render();
   }
 
   function openReport() {
@@ -490,6 +555,7 @@
   }
 
   window.addExhibit = addExhibit;
+  window.syncPhotoFigureButton = syncPhotoFigureButton;
   window.openReport = openReport;
   window.closeReport = closeReport;
   window.GeolocatorReport = { get: () => report, set };

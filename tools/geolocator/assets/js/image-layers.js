@@ -727,6 +727,8 @@ function handleDrop(e) {
 function updateLayersList() {
   const list = document.getElementById('layersList');
   if (!list) return;
+  // Selection changes all pass through here, and the report's photo button names the selection.
+  if (typeof syncPhotoFigureButton === 'function') syncPhotoFigureButton();
 
   const drawingLayers = drawingLayerRegistry.getLayers();
   const hasImages = imageLayers.length > 0;

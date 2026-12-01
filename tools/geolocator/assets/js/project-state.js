@@ -356,7 +356,7 @@
     if (project.report != null) {
       const report = project.report;
       const text = (value, max) => value == null || (typeof value === 'string' && value.length <= max);
-      if (typeof report !== 'object' || !['title', 'claim', 'conclusion', 'confidence', 'limits', 'author'].every((key) => text(report[key], 20000))) throw new Error('The project has an invalid report.');
+      if (typeof report !== 'object' || !['title', 'claim', 'conclusion', 'confidence', 'methodology', 'limits', 'author'].every((key) => text(report[key], 20000))) throw new Error('The project has an invalid report.');
       if (report.exhibits != null && (!Array.isArray(report.exhibits) || report.exhibits.length > 40)) throw new Error('The project has too many report figures.');
       let figureBytes = 0;
       (report.exhibits || []).forEach((item) => {
