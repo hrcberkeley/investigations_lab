@@ -387,6 +387,15 @@
       "image": "images/tools/autobolt.jpg"
     },
     {
+      "id": "skyline",
+      "stage": "verify",
+      "kind": "browser",
+      "name": "Skyline Finder",
+      "summary": "Suggest where a photo with mountains in it was taken, by matching the skyline you trace against the terrain around a point you choose. It works best when you know roughly which way the camera faced, and every match needs checking in Geolocator.",
+      "launch": "skyline/",
+      "image": "images/tools/skyline.jpg"
+    },
+    {
       "id": "kiln",
       "stage": "verify",
       "kind": "browser",

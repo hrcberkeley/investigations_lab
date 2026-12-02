@@ -29,6 +29,14 @@ const TOOLS = [
         download: '167 MB + 29 MB'
     },
     {
+        id: 'skyline', name: 'Skyline Finder', stage: 'verify', url: './skyline/',
+        summary: 'Suggest where a photo with mountains in it was taken, by matching the skyline you trace against the terrain around a point you choose. On our test photo it put the true spot second once the rough direction was known.',
+        files: 'Your photo stays on your computer.', custody: true,
+        contacts: 'Elevation from Mapterhorn and map tiles from Esri and OpenStreetMap for the area you search; places from Overpass only if you ask for them.',
+        download: 'None',
+        read: [['verification', 'Digital Verification']]
+    },
+    {
         id: 'kiln', name: 'Kiln', stage: 'verify', url: './kiln/',
         summary: 'Find places on satellite imagery that look like a place you pick, or that changed between two dates.',
         files: 'Uses no files of yours. The area you draw is sent out to fetch imagery data.', custody: false,

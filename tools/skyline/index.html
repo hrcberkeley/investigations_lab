@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="referrer" content="strict-origin-when-cross-origin"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tiles.mapterhorn.com https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems; object-src 'none'; base-uri 'self'; form-action 'self'"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M1 16 6 8l3 4 4-7 6 11Z' fill='none' stroke='%230f1720' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"/>
+<title>Skyline Finder | Investigations Lab</title>
+<script src="../shared/kit-context.js" data-tool="skyline" defer></script>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css"/>
+<script src="vendor/leaflet/leaflet.js"></script>
+<link rel="stylesheet" href="../shared/toolkit.css"/>
+<style>
+  .work{flex:1;min-height:0;display:grid;grid-template-columns:400px minmax(0,1fr)}
+  .side{padding:4px 18px 28px;display:flex;flex-direction:column}
+  .step{border-top:1px solid var(--line);padding-block:16px;display:grid;gap:10px}
+  .step:first-child{border-top:0}
+  .step h2{margin:0;font-size:17px;font-weight:750;line-height:1.25}
+  .step .eyebrow{font-size:13px}
+  .lede{font-size:14px}
+  .photo{position:relative;border:1px solid var(--line);border-radius:3px;background:var(--surface-2);display:grid;place-items:center;overflow:hidden}
+  #photo{max-width:100%;max-height:420px;display:block;cursor:crosshair;touch-action:none}
+  .row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+  .row .sp{flex:1}
+  .facing{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+  .facing .fld select{width:100%}
+  details.how{font-size:13.5px;color:var(--ink-2)}
+  details.how summary{cursor:pointer;color:var(--record);text-decoration:underline;text-underline-offset:2px;min-height:24px;display:inline-flex;align-items:center}
+  details.how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
+  details.how p{margin:8px 0 0}
+  .fsec .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fsec .fld input,.fsec .fld select{width:100%}
+  .fsec .stack{display:grid;gap:10px}
+  #run{width:100%}
+  .prog{height:4px;background:var(--surface-2);border-radius:2px;overflow:hidden}
+  .prog i{display:block;height:100%;width:0;background:var(--pri);transition:width .15s}
+  #status{min-height:20px}
+  .res{display:grid;gap:2px;margin-inline:-4px}
+  .res button{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 4px;border:0;border-radius:3px;background:none;cursor:pointer;text-align:left;font-size:13.5px;width:100%}
+  .res button:hover{background:var(--surface-2)}
+  .res button.on{background:var(--surface-2);outline:1px solid var(--ink);outline-offset:-1px}
+  .res .rk{font:600 13px var(--mono);color:var(--muted)}
+  .res .px{font:13px var(--mono);color:var(--ink-2);display:flex;align-items:center;gap:6px}
+  .res small{display:block;color:var(--muted);font-size:12.5px}
+  .mapbox{position:relative;min-height:0}
+  .legend .lg-i{cursor:default}
+  @media (max-width:820px){.work{grid-template-columns:1fr;grid-template-rows:auto 60vh}.side{border-right:0}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <a class="brand" href="../" title="Back to the toolkit">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M1 16 6 8l3 4 4-7 6 11Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <b>Investigations Lab</b><span>Skyline Finder</span>
+    </a>
+    <div class="sp"></div>
+    <button class="btn sm ghost" type="button" id="restart" hidden>Start again</button>
+  </header>
+
+  <div class="work">
+    <aside class="side" aria-label="Steps">
+
+      <section class="step" id="step1">
+        <p class="eyebrow">Step 1 of 3</p>
+        <h2>Trace the skyline in your photo</h2>
+        <div id="intro">
+          <p class="lede">Skyline Finder suggests where a photo with mountains in it could have been taken. You trace the line where the hills meet the sky, and it compares that line with the skyline you would see from each place around a point you choose on the map.</p>
+          <p class="hint mk-custody" style="margin-top:10px"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 2.5 3.2v4.2c0 3.4 2.3 6.1 5.5 7.4 3.2-1.3 5.5-4 5.5-7.4V3.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Your photo stays in this browser and is never uploaded. The tool fetches elevation data from Mapterhorn and map tiles from Esri and OpenStreetMap for the area you search.</span></p>
+          <div class="row" style="margin-top:14px">
+            <button class="btn pri" type="button" id="pick">Choose a photo</button>
+            <input type="file" id="file" accept="image/*" hidden/>
+          </div>
+          <button class="sample" type="button" id="sample" style="margin-top:14px">
+            <span class="hint">Try a sample</span>
+            <strong>Tancama, Querétaro, Mexico</strong>
+            <span class="hint">A photo from an archaeological site in the Sierra Gorda, with its skyline already traced. The camera's own compass says it faced 348°, almost due north, so you can run the search with and without that.</span>
+            <span class="go">Open the sample</span>
+          </button>
+        </div>
+        <div id="tracer" hidden>
+          <div class="photo"><canvas id="photo" aria-label="Your photo. Click along the skyline to trace it."></canvas></div>
+          <p class="hint" id="traceHint">Click along the line where the hills meet the sky, from one side to the other. Skip any stretch hidden by trees or buildings, and trace only distant terrain.</p>
+          <div class="row">
+            <button class="btn sm" type="button" id="undo">Undo last point</button>
+            <button class="btn sm" type="button" id="clear">Clear</button>
+            <span class="sp"></span>
+            <button class="lnk" type="button" id="other">Use another photo</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="step" id="step2" hidden>
+        <p class="eyebrow">Step 2 of 3</p>
+        <h2>Say where to look</h2>
+        <p class="hint" id="areaHint">Click the map to set the centre of the search.</p>
+        <div class="facing">
+          <label class="fld"><span>Which way was the camera facing?</span>
+            <select id="facing">
+              <option value="">I don't know</option>
+              <option value="0">North</option><option value="45">North-east</option>
+              <option value="90">East</option><option value="135">South-east</option>
+              <option value="180">South</option><option value="225">South-west</option>
+              <option value="270">West</option><option value="315">North-west</option>
+              <option value="custom">A bearing in degrees…</option>
+            </select>
+          </label>
+          <label class="fld" id="tolWrap" hidden><span>Give or take</span>
+            <select id="tol"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select>
+          </label>
+          <label class="fld" id="bearingWrap" hidden><span>Bearing (0–360°)</span><input type="number" id="bearing" min="0" max="360" step="1" placeholder="e.g. 348"/></label>
+        </div>
+        <p class="hint">A rough direction matters more than anything else here. In our test, the skyline alone put the true spot 10th of 442 places; knowing the direction to within 30° moved it to 2nd.</p>
+        <details class="how">
+          <summary>How to work out which way the camera faced</summary>
+          <p>You rarely need more than a rough direction, and any one of these is usually enough.</p>
+          <ul>
+            <li><b>The sun and shadows.</b> If you know the date and roughly the time, open the Sun tool in Geolocator at the search area to get the sun's bearing. Shadows that fall towards the camera mean it faced the sun; shadows that fall away from it mean the sun was behind the camera.</li>
+            <li><b>Something you can name.</b> A road, river, coast, town or summit that you can find both in the photo and on the map tells you which way the camera pointed.</li>
+            <li><b>The photo's own data.</b> Phones often save the compass direction with the photo as "GPSImgDirection", which exiftool or the Inspector in Preview on a Mac will show. If the file also has coordinates, check those first, as you may not need this search at all.</li>
+            <li><b>The source.</b> The person who took or shared the photo may remember what they were looking at.</li>
+          </ul>
+        </details>
+        <label class="fld"><span>Focal length, if you know it (35 mm equivalent)</span><input type="number" id="focal" min="10" max="600" step="1" placeholder="Leave blank to try 18–70 mm"/></label>
+        <p class="hint">Photo details often list this as "35mm focal length"; a phone's main camera is usually 24–28 mm. Leave it blank if the photo may have been cropped or zoomed, since a wrong value does more harm than none.</p>
+
+        <details class="fsec" id="more">
+          <summary class="fsec-h">More options</summary>
+          <div class="stack">
+            <div class="grid2">
+              <label class="fld"><span>Search radius</span>
+                <select id="radius"><option value="1">1 km</option><option value="2" selected>2 km</option><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option></select>
+              </label>
+              <label class="fld"><span>Places to try</span>
+                <select id="gridN"><option value="7">49</option><option value="11" selected>121</option><option value="15">225</option><option value="21">441</option></select>
+              </label>
+            </div>
+            <label class="fld"><span>Terrain detail</span>
+              <select id="zoom"><option value="11" selected>About 35 m (faster)</option><option value="12">About 18 m (sharper, slower to download)</option></select>
+            </label>
+            <p class="hint">Finer terrain changed little in our test (the true spot moved from 10th to 7th), because the traced line itself carries a few pixels of error.</p>
+            <label class="fld"><span>Places come from</span>
+              <select id="source"><option value="grid" selected>A grid around the centre</option><option value="osm">Places tagged in OpenStreetMap (map view)</option></select>
+            </label>
+            <div id="osmOpts" class="stack" hidden>
+              <p class="hint">This asks the public Overpass service for places in the current map view, for example viewpoints or ruins where a photographer might have stood.</p>
+              <div class="row">
+                <label class="fld" style="flex:1"><span>Kind of place</span>
+                  <select id="osmTag">
+                    <option value="tourism=viewpoint">Viewpoints</option>
+                    <option value="historic=archaeological_site">Archaeological sites</option>
+                    <option value="historic=ruins">Ruins</option>
+                    <option value="natural=peak">Peaks</option>
+                    <option value="amenity=parking">Car parks</option>
+                    <option value="tourism=camp_site">Camp sites</option>
+                    <option value="custom">Another tag (key=value)…</option>
+                  </select>
+                </label>
+                <button class="btn sm" type="button" id="fetchOsm">Find these places</button>
+              </div>
+              <input type="text" id="osmCustom" placeholder="key=value" hidden/>
+            </div>
+          </div>
+        </details>
+
+        <button class="btn pri lg" type="button" id="run">Find matching places</button>
+        <div class="prog" id="prog" hidden><i></i></div>
+        <p class="hint" id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="step" id="step3" hidden>
+        <p class="eyebrow">Step 3 of 3</p>
+        <h2>Check the best matches</h2>
+        <p class="headline" id="headline"></p>
+        <p class="note mk-caveat" id="caveat" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 14.8 14H1.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.6M8 11.6v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="caveatText"></span></p>
+        <p class="hint">Select a place to draw its skyline, in white, over your traced points, and its view on the map. Treat every match as a lead: open it in Geolocator and check it with Line of sight and the 3D view before relying on it.</p>
+        <div class="res" id="results"></div>
+      </section>
+    </aside>
+
+    <main class="mapbox" aria-label="Map">
+      <div id="map"></div>
+      <div class="legend" id="legend" hidden>
+        <span class="lg-t">How well each place fits</span>
+        <div class="lg-items">
+          <span class="lg-i"><span class="dot" style="background:var(--h4)"></span><span class="t">About as well as the best</span><span></span></span>
+          <span class="lg-i"><span class="dot" style="background:var(--h3)"></span><span class="t">Up to 1.6 times its error</span><span></span></span>
+          <span class="lg-i"><span class="dot" style="background:var(--h2)"></span><span class="t">Up to 2.5 times</span><span></span></span>
+          <span class="lg-i"><span class="dot" style="background:var(--h1)"></span><span class="t">Worse</span><span></span></span>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+const compass = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+
+// ---------- Map ----------
+const map = L.map("map", { zoomControl: true }).setView([21.1605, -99.3961], 13);
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 19, attribution: "Imagery &copy; Esri · Elevation <a href=\"https://mapterhorn.com/attribution\" target=\"_blank\" rel=\"noopener\">Mapterhorn</a>"
+}).addTo(map);
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; OpenStreetMap contributors · Elevation <a href=\"https://mapterhorn.com/attribution\" target=\"_blank\" rel=\"noopener\">Mapterhorn</a>"
+});
+L.control.layers({ "Satellite": sat, "Map": osm }, null, { position: "topright" }).addTo(map);
+
+let center = L.latLng(21.1605, -99.3961);
+const centerMk = L.circleMarker(center, { radius: 6, color: "#0f1720", weight: 2, fillColor: "#ffffff", fillOpacity: 1 }).addTo(map);
+const areaLayer = L.layerGroup().addTo(map);   // search box and direction fan
+const resultLayer = L.layerGroup().addTo(map);
+const viewLayer = L.layerGroup().addTo(map);
+let osmCandidates = [];
+
+map.on("click", (e) => {
+  if ($("source").value !== "grid") return;
+  center = e.latlng;
+  centerMk.setLatLng(center);
+  drawArea();
+});
+
+// ---------- Photo and tracing ----------
+const canvas = $("photo"), ctx = canvas.getContext("2d");
+let img = null, pts = [], overlay = null, isSample = false;
+
+function draw() {
+  if (!img) return;
+  canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+  ctx.drawImage(img, 0, 0);
+  const u = Math.max(1, canvas.width / 600);
+  if (overlay) {
+    for (const [col, w] of [["rgba(15,23,32,.75)", 5 * u], ["#ffffff", 2.4 * u]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = "round"; ctx.beginPath();
+      overlay.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = "#ffe26a"; ctx.strokeStyle = "#0f1720"; ctx.lineWidth = 1.5 * u;
+  for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.5 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  refresh();
+}
+
+function refresh() {
+  const n = pts.length;
+  $("traceHint").textContent = n === 0
+    ? "Click along the line where the hills meet the sky, from one side to the other. Skip any stretch hidden by trees or buildings, and trace only distant terrain."
+    : n < 4 ? `You have ${n} point${n > 1 ? "s" : ""}. Add at least ${4 - n} more along the skyline.`
+    : `You have traced ${n} points. More points along a longer, more uneven stretch of skyline make the match more selective.`;
+  $("step2").hidden = n < 4;
+  $("undo").disabled = !n; $("clear").disabled = !n;
+  $("restart").hidden = !img;
+}
+
+function setPhoto(src, sample) {
+  const im = new Image();
+  im.onload = () => {
+    img = im; isSample = sample; overlay = null;
+    pts = sample ? SAMPLE_PTS.map(([x, y]) => ({ x, y })) : [];
+    $("intro").hidden = true; $("tracer").hidden = false;
+    $("step3").hidden = true; resultLayer.clearLayers(); viewLayer.clearLayers(); $("legend").hidden = true;
+    if (sample) {
+      center = L.latLng(21.1640, -99.4030);  // deliberately not on the true spot
+      centerMk.setLatLng(center); map.setView(center, 13);
+    }
+    draw(); drawArea();
+  };
+  im.src = src;
+}
+
+canvas.addEventListener("click", (e) => {
+  if (!img) return;
+  const r = canvas.getBoundingClientRect();
+  pts.push({ x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height });
+  overlay = null; draw();
+});
+$("undo").onclick = () => { pts.pop(); overlay = null; draw(); };
+$("clear").onclick = () => { pts = []; overlay = null; draw(); };
+$("pick").onclick = $("other").onclick = () => $("file").click();
+$("file").onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  setPhoto(URL.createObjectURL(f), false); e.target.value = "";
+};
+$("sample").onclick = () => setPhoto("sample-tancama.jpg", true);
+$("restart").onclick = () => {
+  img = null; pts = []; overlay = null;
+  $("intro").hidden = false; $("tracer").hidden = true; $("step2").hidden = true; $("step3").hidden = true;
+  resultLayer.clearLayers(); viewLayer.clearLayers(); $("legend").hidden = true; $("restart").hidden = true;
+  $("status").textContent = "";
+};
+
+// The sample's skyline, traced on the 1370 x 1826 photo.
+const SAMPLE_PTS = [
+  [460,710],[480,727],[500,728],[520,730],[540,734],
+  [620,755],[640,745],[660,737],[680,735],[700,735],
+  [720,740],[740,749],[760,757],[780,768],[800,773],
+  [820,778],[840,781],[860,774],[880,778],[900,784],
+  [920,792],[940,805]
+];
+
+// ---------- Search settings ----------
+function direction() {
+  const v = $("facing").value;
+  if (!v) return null;
+  const b = v === "custom" ? parseFloat($("bearing").value) : parseFloat(v);
+  if (!Number.isFinite(b)) return null;
+  return { bearing: ((b % 360) + 360) % 360, tol: parseFloat($("tol").value) };
+}
+$("facing").onchange = () => {
+  const v = $("facing").value;
+  $("tolWrap").hidden = !v; $("bearingWrap").hidden = v !== "custom";
+  if (v === "custom") $("bearing").focus();
+  drawArea();
+};
+$("bearing").oninput = $("tol").onchange = $("radius").onchange = $("gridN").onchange = () => drawArea();
+$("source").onchange = () => { $("osmOpts").hidden = $("source").value !== "osm"; drawArea(); };
+$("osmTag").onchange = () => { $("osmCustom").hidden = $("osmTag").value !== "custom"; };
+
+const kmToLat = (km) => km / 111.32;
+const kmToLon = (km, lat) => km / (111.32 * Math.cos(lat * Math.PI / 180));
+const offset = (lat, lon, az, km) => [lat + kmToLat(km * Math.cos(az * Math.PI / 180)), lon + kmToLon(km * Math.sin(az * Math.PI / 180), lat)];
+
+function drawArea() {
+  areaLayer.clearLayers();
+  const grid = $("source").value === "grid";
+  const R = parseFloat($("radius").value);
+  if (grid) {
+    L.rectangle([[center.lat - kmToLat(R), center.lng - kmToLon(R, center.lat)], [center.lat + kmToLat(R), center.lng + kmToLon(R, center.lat)]],
+      { color: "#ffffff", weight: 1.5, dashArray: "4 4", fill: false, interactive: false }).addTo(areaLayer);
+    const n = +$("gridN").value;
+    $("areaHint").textContent = `Click the map to move the centre of the search. The tool will try ${n * n} places within ${R} km of it, each facing every direction you allow.`;
+  } else {
+    $("areaHint").textContent = osmCandidates.length
+      ? `The tool will try the ${osmCandidates.length} places found in OpenStreetMap.`
+      : "Choose a kind of place under More options and find them in the current map view.";
+  }
+  const d = direction();
+  if (d && grid) {
+    const fan = [[center.lat, center.lng]];
+    for (let a = d.bearing - d.tol; a <= d.bearing + d.tol + 0.01; a += 3) fan.push(offset(center.lat, center.lng, a, R * 1.6));
+    L.polygon(fan, { color: "#ffe26a", weight: 1.5, fillColor: "#ffe26a", fillOpacity: 0.12, interactive: false }).addTo(areaLayer);
+  }
+}
+
+// ---------- OpenStreetMap places ----------
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+$("fetchOsm").onclick = async () => {
+  if (map.getZoom() < 10) { status("Zoom the map in further first, so the search covers a smaller area."); return; }
+  let tag = $("osmTag").value;
+  if (tag === "custom") tag = $("osmCustom").value.trim();
+  const m = tag.match(/^\s*([^=\s"]+)\s*=\s*([^"]+?)\s*$/);
+  if (!m) { status("Write the tag as key=value, for example tourism=viewpoint."); return; }
+  const [, k, v] = m, b = map.getBounds();
+  const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
+  const q = `[out:json][timeout:25];(node["${k}"="${v}"](${bbox});way["${k}"="${v}"](${bbox});relation["${k}"="${v}"](${bbox}););out center 200;`;
+  let data = null;
+  for (const url of OVERPASS) {
+    status(`Asking ${new URL(url).hostname} for ${k}=${v} in the map view…`);
+    try {
+      const r = await fetch(url, { method: "POST", body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(30000) });
+      if (r.ok) { data = await r.json(); break; }
+    } catch (e) { /* try the next server */ }
+  }
+  if (!data) { status("None of the Overpass servers answered. They are often busy; try again in a minute."); return; }
+  const seen = new Set();
+  osmCandidates = [];
+  resultLayer.clearLayers();
+  for (const el of data.elements || []) {
+    const lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
+    if (lat == null || seen.has(`${lat.toFixed(4)},${lon.toFixed(4)}`)) continue;
+    seen.add(`${lat.toFixed(4)},${lon.toFixed(4)}`);
+    const name = el.tags?.name || `${k}=${v}`;
+    osmCandidates.push({ lat, lon, name });
+    L.circleMarker([lat, lon], { radius: 5, color: "#0f1720", weight: 1.5, fillColor: "#ffffff", fillOpacity: 0.9, bubblingMouseEvents: false })
+      .bindTooltip(esc(name)).addTo(resultLayer);
+  }
+  status(`Found ${osmCandidates.length} places tagged ${k}=${v}.`);
+  drawArea();
+};
+
+// ---------- Elevation: Mapterhorn terrarium tiles, 512 px ----------
+const TS = 512, tiles = new Map();
+function tileXY(lon, lat, z) {
+  const n = 2 ** z, r = lat * Math.PI / 180;
+  return { x: (lon + 180) / 360 * n, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n };
+}
+function loadTile(z, tx, ty) {
+  const key = `${z}/${tx}/${ty}`;
+  if (tiles.has(key)) return Promise.resolve(tiles.get(key));
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = TS;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(im, 0, 0, TS, TS);
+      const px = g.getImageData(0, 0, TS, TS).data, e = new Float32Array(TS * TS);
+      for (let i = 0; i < TS * TS; i++) e[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768;
+      tiles.set(key, e); resolve(e);
+    };
+    im.onerror = () => resolve(null);  // not cached, so a later run retries it
+    im.src = `https://tiles.mapterhorn.com/${z}/${tx}/${ty}.webp`;
+  });
+}
+let missing = 0;
+function px(gx, gy, z) {
+  const tx = Math.floor(gx / TS), ty = Math.floor(gy / TS), t = tiles.get(`${z}/${tx}/${ty}`);
+  if (!t) { missing++; return 0; }
+  return t[(gy - ty * TS) * TS + (gx - tx * TS)];
+}
+function elev(lon, lat, z) {  // bilinear, pixel centres at +0.5
+  const { x, y } = tileXY(lon, lat, z);
+  const fx = x * TS - 0.5, fy = y * TS - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), u = fx - x0, v = fy - y0;
+  return (px(x0, y0, z) * (1 - u) + px(x0 + 1, y0, z) * u) * (1 - v) + (px(x0, y0 + 1, z) * (1 - u) + px(x0 + 1, y0 + 1, z) * u) * v;
+}
+
+// Highest terrain angle in each whole degree of bearing, seen from 2 m above the ground.
+const RAY = []; for (let d = 250; d <= 20000; d = Math.round(d * 1.085)) RAY.push(d);
+function horizon360(lat, lon, z) {
+  const eye = elev(lon, lat, z) + 2, out = new Float32Array(360);
+  const mLat = 1 / 111320, mLon = 1 / (111320 * Math.cos(lat * Math.PI / 180));
+  for (let az = 0; az < 360; az++) {
+    const s = Math.sin(az * Math.PI / 180), c = Math.cos(az * Math.PI / 180);
+    let best = -Math.PI / 2;
+    for (const d of RAY) {
+      const h = elev(lon + d * s * mLon, lat + d * c * mLat, z) - d * d / (2 * 6371000) * 0.87;  // curvature with normal refraction
+      const a = Math.atan2(h - eye, d);
+      if (a > best) best = a;
+    }
+    out[az] = best;
+  }
+  return out;
+}
+function hAt(h, az) {
+  const a = ((az % 360) + 360) % 360, i = Math.floor(a), t = a - i;
+  return h[i] * (1 - t) + h[(i + 1) % 360] * t;
+}
+const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+
+// ---------- Fit: heading, focal length and camera tilt; score = RMS pixel error ----------
+// 35 mm equivalent focal lengths are defined on the 43.27 mm frame diagonal.
+const fpxOf = (fmm, W, H) => fmm / 43.27 * Math.hypot(W, H);
+function fit(h, P, W, H, focals, dir) {
+  const n = P.length, cx = W / 2;
+  let meanPy = 0; for (const p of P) meanPy += p.y; meanPy /= n;
+  let varPy = 0; for (const p of P) varPy += (p.y - meanPy) ** 2;
+  const at = (hd, fpx, dAz) => {
+    const sy = new Float64Array(n); let m = 0;
+    for (let i = 0; i < n; i++) { sy[i] = H / 2 - fpx * Math.tan(hAt(h, hd + dAz[i])); m += sy[i]; }
+    m /= n;
+    const dy = meanPy - m; let sse = 0, cov = 0, vs = 0;
+    for (let i = 0; i < n; i++) { const e = sy[i] + dy - P[i].y; sse += e * e; cov += (P[i].y - meanPy) * (sy[i] - m); vs += (sy[i] - m) ** 2; }
+    return { rms: Math.sqrt(sse / n), cc: varPy > 1 && vs > 1 ? cov / Math.sqrt(varPy * vs) : 0, heading: (hd + 360) % 360, dy, fpx };
+  };
+  const ok = (hd) => !dir || angDiff(hd, dir.bearing) <= dir.tol;
+  let best = { rms: Infinity };
+  for (const f of focals) {
+    const fpx = fpxOf(f, W, H), dAz = P.map(p => Math.atan((p.x - cx) / fpx) * 180 / Math.PI);
+    let b = { rms: Infinity };
+    const start = dir ? dir.bearing - dir.tol : 0, end = dir ? dir.bearing + dir.tol : 358;
+    for (let hd = start; hd <= end + 1e-9; hd += 2) { const r = at(hd, fpx, dAz); if (r.rms < b.rms) b = r; }
+    for (let hd = b.heading - 1.75; hd <= b.heading + 1.76; hd += 0.25) {  // refine to 0.25°
+      if (!ok(hd)) continue;
+      const r = at(hd, fpx, dAz); if (r.rms < b.rms) b = r;
+    }
+    if (b.rms < best.rms) best = { ...b, focal: f };
+  }
+  return best;
+}
+
+// ---------- Run ----------
+const status = (m) => { $("status").textContent = m; };
+const RAMP = () => [css("--h4"), css("--h3"), css("--h2"), css("--h1")];
+const colourFor = (rms, bestRms) => { const k = rms / Math.max(bestRms, 0.5), r = RAMP(); return k <= 1.25 ? r[0] : k <= 1.6 ? r[1] : k <= 2.5 ? r[2] : r[3]; };
+
+$("run").onclick = async () => {
+  if (!img || pts.length < 4) return;
+  const grid = $("source").value === "grid", z = +$("zoom").value;
+  const fIn = parseFloat($("focal").value);
+  const focals = fIn > 0 ? [fIn] : [18, 21, 24, 26, 28, 35, 45, 55, 70];
+  const dir = direction();
+  if ($("facing").value === "custom" && !dir) { status("Enter the bearing in degrees, or choose a compass direction."); return; }
+
+  let cands = [];
+  if (grid) {
+    const R = +$("radius").value, n = +$("gridN").value;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const fy = (i / (n - 1) - 0.5) * 2, fx = (j / (n - 1) - 0.5) * 2;
+      cands.push({ lat: center.lat + kmToLat(fy * R), lon: center.lng + kmToLon(fx * R, center.lat) });
+    }
+  } else {
+    if (!osmCandidates.length) { status("Find some places in OpenStreetMap first, under More options."); return; }
+    cands = osmCandidates;
+  }
+
+  $("run").disabled = true;
+  const prog = $("prog"), bar = prog.firstElementChild;
+  prog.hidden = false; bar.style.width = "3%";
+  try {
+    const need = new Set();
+    for (const c of cands) {
+      const a = tileXY(c.lon - kmToLon(21, c.lat), c.lat + kmToLat(21), z), b = tileXY(c.lon + kmToLon(21, c.lat), c.lat - kmToLat(21), z);
+      for (let x = Math.floor(a.x); x <= Math.floor(b.x); x++) for (let y = Math.floor(a.y); y <= Math.floor(b.y); y++) need.add(`${x}/${y}`);
+    }
+    const keys = [...need]; let done = 0;
+    status(`Downloading elevation for the area (${keys.length} tiles)…`);
+    await Promise.all(keys.map(async (k) => { const [x, y] = k.split("/").map(Number); await loadTile(z, x, y); bar.style.width = `${3 + 37 * (++done / keys.length)}%`; }));
+    const failed = keys.filter(k => !tiles.has(`${z}/${k}`)).length;
+
+    status(`Comparing your skyline with the view from ${cands.length} places…`);
+    missing = 0;
+    const res = [];
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i], h = horizon360(c.lat, c.lon, z);
+      res.push({ ...c, ...fit(h, pts, img.naturalWidth, img.naturalHeight, focals, dir), horizon: h });
+      if (i % 6 === 5) { bar.style.width = `${40 + 60 * (i + 1) / cands.length}%`; await new Promise(r => setTimeout(r, 0)); }
+    }
+    res.sort((a, b) => a.rms - b.rms);
+    showResults(res, { grid, dir, failed, total: keys.length, fixedFocal: fIn > 0 });
+    status("");
+  } finally {
+    $("run").disabled = false; prog.hidden = true;
+  }
+};
+
+function showResults(res, o) {
+  resultLayer.clearLayers(); viewLayer.clearLayers();
+  const best = res[0], near = res.filter(r => r.rms <= best.rms * 1.25).length;
+  const cosLat = Math.cos(center.lat * Math.PI / 180);
+  const dN = (best.lat - center.lat) * 111.32, dE = (best.lon - center.lng) * 111.32 * cosLat, dist = Math.hypot(dN, dE);
+  const where = o.grid
+    ? (dist < 0.05 ? "at the centre of the search" : `${dist < 1 ? Math.round(dist * 1000) + " m" : dist.toFixed(1) + " km"} ${compass(Math.atan2(dE, dN) * 180 / Math.PI)} of the centre`)
+    : `at ${esc(best.name)}`;
+  $("headline").innerHTML = `The best match is <b>${where}</b>, looking ${best.heading.toFixed(0)}° (${compass(best.heading)}) with a ${best.focal} mm lens. Its skyline misses your traced points by ${best.rms.toFixed(1)} pixels on average.`;
+
+  const warn = [];
+  if (o.failed) warn.push(`${o.failed} of ${o.total} elevation tiles did not load, so part of the terrain was read as sea level and these results are unreliable. Run the search again to retry them.`);
+  if (near > Math.max(3, res.length * 0.1)) {
+    const tips = [!o.dir && "give the direction the camera faced", !o.fixedFocal && "enter the focal length", "trace a longer, more uneven stretch of skyline"].filter(Boolean);
+    warn.push(`${near} of ${res.length} places fit about as well as the best one, so this skyline does not yet single out a place. To narrow it down, ${tips.length > 1 ? tips.slice(0, -1).join(", ") + " or " + tips.at(-1) : tips[0]}.`);
+  } else if (!o.failed) {
+    warn.push("The top few places stand out from the rest, so check the first five in order rather than only the first: in our test the true spot was often second or third. A close fit is not proof, because different places can share a similar skyline.");
+  }
+  $("caveatText").textContent = warn.join(" ");
+  $("caveat").hidden = !warn.length;
+
+  const list = $("results"); list.innerHTML = "";
+  res.forEach((r, i) => {
+    const col = colourFor(r.rms, best.rms);
+    const mk = L.circleMarker([r.lat, r.lon], {
+      radius: o.grid ? 7 : 8, color: i === 0 ? "#ffffff" : "#0f1720", weight: i === 0 ? 3 : 1,
+      fillColor: col, fillOpacity: 0.9, bubblingMouseEvents: false
+    }).addTo(resultLayer);
+    mk.bindTooltip(`#${i + 1}${r.name ? " " + esc(r.name) : ""}: ${r.rms.toFixed(1)} px, looking ${r.heading.toFixed(0)}°`);
+    let row = null;
+    if (i < 12) {
+      row = document.createElement("button"); row.type = "button";
+      row.innerHTML = `<span class="rk">${i + 1}</span><span>${r.name ? esc(r.name) : `${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}`}<small>Looking ${r.heading.toFixed(0)}° with a ${r.focal} mm lens</small></span><span class="px"><span class="dot" style="background:${col}"></span>${r.rms.toFixed(1)} px</span>`;
+      list.appendChild(row);
+      row.onclick = () => select(r, row);
+    }
+    mk.on("click", () => select(r, row));
+  });
+  $("step3").hidden = false; $("legend").hidden = false;
+  select(best, list.firstElementChild);
+  $("step3").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function select(r, row) {
+  document.querySelectorAll(".res button").forEach(b => b.classList.toggle("on", b === row));
+  const cx = img.naturalWidth / 2;
+  overlay = [];
+  for (let x = 0; x <= img.naturalWidth; x += 8) {
+    const a = hAt(r.horizon, r.heading + Math.atan((x - cx) / r.fpx) * 180 / Math.PI);
+    overlay.push({ x, y: img.naturalHeight / 2 - r.fpx * Math.tan(a) + r.dy });
+  }
+  draw();
+  viewLayer.clearLayers();
+  const half = Math.atan(cx / r.fpx) * 180 / Math.PI, fan = [[r.lat, r.lon]];
+  for (let a = r.heading - half; a <= r.heading + half + 0.01; a += 2) fan.push(offset(r.lat, r.lon, a, 4));
+  L.polygon(fan, { color: "#ffffff", weight: 2, fillColor: "#ffffff", fillOpacity: 0.15, interactive: false }).addTo(viewLayer);
+  map.panTo([r.lat, r.lon]);
+}
+
+drawArea();
+</script>
+</body>
+</html>
