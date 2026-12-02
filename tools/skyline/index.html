@@ -19,8 +19,14 @@
   .step h2{margin:0;font-size:17px;font-weight:750;line-height:1.25}
   .step .eyebrow{font-size:13px}
   .lede{font-size:14px}
-  .photo{position:relative;border:1px solid var(--line);border-radius:3px;background:var(--surface-2);display:grid;place-items:center;overflow:hidden}
-  #photo{max-width:100%;max-height:420px;display:block;cursor:crosshair;touch-action:none}
+  .photo{position:relative;height:420px;border:1px solid var(--line);border-radius:3px;background:var(--surface-2);overflow:hidden}
+  .photo.big{position:absolute;inset:0;height:auto;z-index:1100;border:0;border-radius:0}
+  #photo{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+  #photo:focus-visible{outline-offset:-2px;box-shadow:inset 0 0 0 4px var(--marker)}
+  .pz{position:absolute;top:8px;right:8px;display:flex;gap:4px;z-index:2}
+  .pz .btn{background:color-mix(in srgb,var(--surface) 92%,transparent)}
+  .pz .zl{font:12px var(--mono);align-self:center;padding:0 6px;height:28px;display:inline-flex;align-items:center;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--line-2);border-radius:3px}
+  .big-hint{position:absolute;left:12px;bottom:12px;z-index:2;max-width:min(560px,calc(100% - 24px));padding:8px 12px;border:1px solid var(--line-2);border-radius:3px;background:color-mix(in srgb,var(--surface) 94%,transparent);font-size:13.5px}
   .row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
   .row .sp{flex:1}
   .facing{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
@@ -80,10 +86,22 @@
           </button>
         </div>
         <div id="tracer" hidden>
-          <div class="photo"><canvas id="photo" aria-label="Your photo. Click along the skyline to trace it."></canvas></div>
-          <p class="hint" id="traceHint">Click along the line where the hills meet the sky, from one side to the other. Skip any stretch hidden by trees or buildings, and trace only distant terrain.</p>
+          <div class="photo" id="photoBox">
+            <canvas id="photo" tabindex="0" aria-label="Your photo. Click along the skyline to add points; arrow keys move the selected point and Delete removes it." aria-describedby="howTrace"></canvas>
+            <div class="pz">
+              <button class="btn sm" type="button" id="zOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+              <span class="zl" id="zLevel" aria-live="polite">Fit</span>
+              <button class="btn sm" type="button" id="zIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+              <button class="btn sm" type="button" id="zFit" title="Show the whole photo (0)">Fit</button>
+              <button class="btn sm" type="button" id="bigBtn" title="Trace in the map area, where the photo is larger">Larger view</button>
+            </div>
+            <p class="big-hint" id="bigHint" hidden></p>
+          </div>
+          <p class="hint" id="traceHint"></p>
+          <p class="hint" id="howTrace">Click to add a point, drag a point to move it, and double-click or right-click a point to remove it. Scroll to zoom in on the ridge and drag the photo to move around.</p>
           <div class="row">
-            <button class="btn sm" type="button" id="undo">Undo last point</button>
+            <button class="btn sm" type="button" id="undo" title="Undo (Ctrl or ⌘ + Z)">Undo</button>
+            <button class="btn sm" type="button" id="redo" title="Redo (Ctrl or ⌘ + Shift + Z)">Redo</button>
             <button class="btn sm" type="button" id="clear">Clear</button>
             <span class="sp"></span>
             <button class="lnk" type="button" id="other">Use another photo</button>
@@ -226,41 +244,99 @@ map.on("click", (e) => {
 });
 
 // ---------- Photo and tracing ----------
-const canvas = $("photo"), ctx = canvas.getContext("2d");
-let img = null, pts = [], overlay = null, isSample = false;
+// Points are kept in photo pixels; the view maps them to the screen: screen = photo * s + o.
+const canvas = $("photo"), ctx = canvas.getContext("2d"), box = $("photoBox");
+let img = null, pts = [], overlay = null, sel = -1;
+let view = { s: 1, ox: 0, oy: 0, fit: 1 };
+const undoStack = [], redoStack = [];
+const MAX_ZOOM = 8;            // screen pixels per photo pixel
+const HIT = 9;                 // how close (screen px) a click must be to grab a point
+
+const toScreen = (p) => ({ x: p.x * view.s + view.ox, y: p.y * view.s + view.oy });
+const toPhoto = (x, y) => ({
+  x: Math.min(img.naturalWidth, Math.max(0, (x - view.ox) / view.s)),
+  y: Math.min(img.naturalHeight, Math.max(0, (y - view.oy) / view.s))
+});
+function hitTest(x, y) {
+  let best = -1, bd = HIT;
+  pts.forEach((p, i) => { const s = toScreen(p), d = Math.hypot(s.x - x, s.y - y); if (d <= bd) { bd = d; best = i; } });
+  return best;
+}
+function commit() {  // call before every change to pts, so it can be undone
+  undoStack.push(pts.map(p => ({ ...p })));
+  if (undoStack.length > 300) undoStack.shift();
+  redoStack.length = 0;
+  overlay = null;
+}
+function undo() { if (!undoStack.length) return; redoStack.push(pts); pts = undoStack.pop(); sel = -1; overlay = null; draw(); }
+function redo() { if (!redoStack.length) return; undoStack.push(pts); pts = redoStack.pop(); sel = -1; overlay = null; draw(); }
+function removePoint(i) { if (i < 0) return; commit(); pts.splice(i, 1); sel = -1; draw(); }
+
+function fitView() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const s = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  view = { s, fit: s, ox: (w - img.naturalWidth * s) / 2, oy: (h - img.naturalHeight * s) / 2 };
+  draw();
+}
+function zoomAt(factor, x, y) {
+  const s = Math.min(MAX_ZOOM, Math.max(view.fit * 0.9, view.s * factor));
+  view.ox = x - (x - view.ox) * s / view.s;
+  view.oy = y - (y - view.oy) * s / view.s;
+  view.s = s;
+  draw();
+}
+const zoomMid = (f) => zoomAt(f, canvas.clientWidth / 2, canvas.clientHeight / 2);
 
 function draw() {
   if (!img) return;
-  canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-  ctx.drawImage(img, 0, 0);
-  const u = Math.max(1, canvas.width / 600);
-  if (overlay) {
-    for (const [col, w] of [["rgba(15,23,32,.75)", 5 * u], ["#ffffff", 2.4 * u]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = "round"; ctx.beginPath();
-      overlay.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-      ctx.stroke();
-    }
-  }
-  ctx.fillStyle = "#ffe26a"; ctx.strokeStyle = "#0f1720"; ctx.lineWidth = 1.5 * u;
-  for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.5 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = css("--surface-2"); ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingEnabled = view.s < 2.5;  // show real pixels when zoomed in close
+  ctx.drawImage(img, view.ox, view.oy, img.naturalWidth * view.s, img.naturalHeight * view.s);
+
+  const line = (P, col, wid) => { ctx.strokeStyle = col; ctx.lineWidth = wid; ctx.lineJoin = "round"; ctx.beginPath(); P.forEach((p, i) => { const s = toScreen(p); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.stroke(); };
+  if (overlay) { line(overlay, "rgba(15,23,32,.75)", 5); line(overlay, "#ffffff", 2.4); }
+  // Join the traced points left to right, so gaps and stray points are easy to see.
+  const sorted = [...pts].sort((a, b) => a.x - b.x);
+  if (sorted.length > 1) { line(sorted, "rgba(15,23,32,.6)", 3); line(sorted, "#ffe26a", 1.2); }
+  pts.forEach((p, i) => {
+    const s = toScreen(p), on = i === sel;
+    ctx.beginPath(); ctx.arc(s.x, s.y, on ? 7 : 5, 0, Math.PI * 2);
+    ctx.fillStyle = on ? "#ffffff" : "#ffe26a"; ctx.fill();
+    ctx.lineWidth = on ? 2.5 : 1.5; ctx.strokeStyle = "#0f1720"; ctx.stroke();
+  });
+  const z = view.s / view.fit;
+  $("zLevel").textContent = Math.abs(z - 1) < 0.02 ? "Fit" : `${z < 10 ? z.toFixed(1) : Math.round(z)}×`;
   refresh();
 }
 
 function refresh() {
   const n = pts.length;
   $("traceHint").textContent = n === 0
-    ? "Click along the line where the hills meet the sky, from one side to the other. Skip any stretch hidden by trees or buildings, and trace only distant terrain."
+    ? "Trace the line where the hills meet the sky, from one side to the other. Skip any stretch hidden by trees or buildings, and trace only distant terrain. Zooming in helps you place each point on the ridge itself."
     : n < 4 ? `You have ${n} point${n > 1 ? "s" : ""}. Add at least ${4 - n} more along the skyline.`
     : `You have traced ${n} points. More points along a longer, more uneven stretch of skyline make the match more selective.`;
+  $("bigHint").textContent = `${n} point${n === 1 ? "" : "s"} traced. Click to add, drag to move, double-click to remove, scroll to zoom. Press Esc or "Back to the map" when you are done.`;
   $("step2").hidden = n < 4;
-  $("undo").disabled = !n; $("clear").disabled = !n;
+  $("undo").disabled = !undoStack.length; $("redo").disabled = !redoStack.length; $("clear").disabled = !n;
   $("restart").hidden = !img;
+}
+
+function setBig(on) {
+  if (on === box.classList.contains("big")) return;
+  (on ? document.querySelector(".mapbox") : $("tracer")).prepend(box);
+  box.classList.toggle("big", on);
+  $("bigBtn").textContent = on ? "Back to the map" : "Larger view";
+  $("bigHint").hidden = !on;
+  canvas.focus();
 }
 
 function setPhoto(src, sample) {
   const im = new Image();
   im.onload = () => {
-    img = im; isSample = sample; overlay = null;
+    img = im; overlay = null; sel = -1; undoStack.length = redoStack.length = 0;
     pts = sample ? SAMPLE_PTS.map(([x, y]) => ({ x, y })) : [];
     $("intro").hidden = true; $("tracer").hidden = false;
     $("step3").hidden = true; resultLayer.clearLayers(); viewLayer.clearLayers(); $("legend").hidden = true;
@@ -268,19 +344,99 @@ function setPhoto(src, sample) {
       center = L.latLng(21.1640, -99.4030);  // deliberately not on the true spot
       centerMk.setLatLng(center); map.setView(center, 13);
     }
-    draw(); drawArea();
+    fitView(); drawArea();
   };
   im.src = src;
 }
 
-canvas.addEventListener("click", (e) => {
-  if (!img) return;
-  const r = canvas.getBoundingClientRect();
-  pts.push({ x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height });
-  overlay = null; draw();
+// Keep the same zoom and the same spot in the middle when the panel changes size.
+new ResizeObserver(() => {
+  if (!img || !canvas.clientWidth) return;
+  const oldW = canvas.width / (devicePixelRatio || 1), oldH = canvas.height / (devicePixelRatio || 1);
+  if (!oldW || !oldH) return fitView();
+  const rel = view.s / view.fit, cx = (oldW / 2 - view.ox) / view.s, cy = (oldH / 2 - view.oy) / view.s;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  view.fit = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  view.s = view.fit * rel;
+  view.ox = w / 2 - cx * view.s;
+  view.oy = h / 2 - cy * view.s;
+  draw();
+}).observe(box);
+
+// Pointer: press on a point and drag to move it; press elsewhere and drag to pan; a click adds a point.
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (!img || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, i = hitTest(x, y);
+  drag = { i, x, y, moved: false, committed: false, ox: view.ox, oy: view.oy };
+  if (i >= 0) { sel = i; draw(); }
 });
-$("undo").onclick = () => { pts.pop(); overlay = null; draw(); };
-$("clear").onclick = () => { pts = []; overlay = null; draw(); };
+canvas.addEventListener("pointermove", (e) => {
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (!drag) { if (img) canvas.style.cursor = hitTest(x, y) >= 0 ? "grab" : "crosshair"; return; }
+  if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 4) return;
+  drag.moved = true;
+  if (drag.i >= 0) {
+    if (!drag.committed) { commit(); drag.committed = true; }
+    pts[drag.i] = toPhoto(x, y); canvas.style.cursor = "grabbing";
+  } else {
+    view.ox = drag.ox + x - drag.x; view.oy = drag.oy + y - drag.y; canvas.style.cursor = "move";
+  }
+  draw();
+});
+canvas.addEventListener("pointerup", (e) => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  canvas.style.cursor = "crosshair";
+  if (d.moved || d.i >= 0) return;
+  commit(); pts.push(toPhoto(d.x, d.y)); sel = pts.length - 1; draw();
+});
+canvas.addEventListener("pointercancel", () => { drag = null; });
+canvas.addEventListener("dblclick", (e) => {
+  const r = canvas.getBoundingClientRect(); removePoint(hitTest(e.clientX - r.left, e.clientY - r.top));
+});
+canvas.addEventListener("contextmenu", (e) => {
+  const r = canvas.getBoundingClientRect(), i = hitTest(e.clientX - r.left, e.clientY - r.top);
+  if (i >= 0) { e.preventDefault(); removePoint(i); }
+});
+canvas.addEventListener("wheel", (e) => {
+  if (!img) return;
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+canvas.addEventListener("keydown", (e) => {
+  if (!img) return;
+  const step = e.shiftKey ? 10 : 1, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (mv && sel >= 0) {
+    if (!e.repeat) commit();
+    pts[sel] = { x: pts[sel].x + mv[0], y: pts[sel].y + mv[1] };
+  } else if (mv) {
+    view.ox -= mv[0] * 20; view.oy -= mv[1] * 20;  // no point selected: arrows pan
+  } else if ((e.key === "Delete" || e.key === "Backspace") && sel >= 0) removePoint(sel);
+  else if (e.key === "+" || e.key === "=") zoomMid(1.4);
+  else if (e.key === "-") zoomMid(1 / 1.4);
+  else if (e.key === "0") return fitView();
+  else if (e.key === "Escape") { if (sel >= 0) sel = -1; else setBig(false); }
+  else return;
+  e.preventDefault(); draw();
+});
+document.addEventListener("keydown", (e) => {
+  if (!img || $("tracer").hidden || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+  if (e.target.closest("input, select, textarea")) return;
+  e.preventDefault(); e.shiftKey ? redo() : undo();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && box.classList.contains("big") && e.target !== canvas) setBig(false); });
+
+$("zIn").onclick = () => zoomMid(1.5);
+$("zOut").onclick = () => zoomMid(1 / 1.5);
+$("zFit").onclick = fitView;
+$("bigBtn").onclick = () => setBig(!box.classList.contains("big"));
+$("undo").onclick = undo;
+$("redo").onclick = redo;
+$("clear").onclick = () => { if (!pts.length) return; commit(); pts = []; sel = -1; draw(); };
 $("pick").onclick = $("other").onclick = () => $("file").click();
 $("file").onchange = (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -288,7 +444,8 @@ $("file").onchange = (e) => {
 };
 $("sample").onclick = () => setPhoto("sample-tancama.jpg", true);
 $("restart").onclick = () => {
-  img = null; pts = []; overlay = null;
+  setBig(false);
+  img = null; pts = []; overlay = null; sel = -1; undoStack.length = redoStack.length = 0;
   $("intro").hidden = false; $("tracer").hidden = true; $("step2").hidden = true; $("step3").hidden = true;
   resultLayer.clearLayers(); viewLayer.clearLayers(); $("legend").hidden = true; $("restart").hidden = true;
   $("status").textContent = "";
