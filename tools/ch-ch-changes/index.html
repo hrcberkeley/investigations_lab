@@ -8,7 +8,7 @@
   <title>Ch-Ch-Changes | Investigations Lab</title>
   <link rel="stylesheet" href="../shared/toolkit.css">
   <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-DJxTZwxE.js"></script>
+  <script type="module" crossorigin src="./assets/index-Cw71eckU.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index--_ibO5TZ.css">
   <script src="../shared/kit-context.js" data-tool="ch-ch-changes" defer></script>
 </head>
@@ -144,7 +144,7 @@
 
       <section aria-labelledby="about-imagery">
         <h3 id="about-imagery">How a search works</h3>
-        <p>The app divides your area into square cells of about 1.28 km on a side and gathers one Sentinel-2 image of each cell per year, in the month you choose, for up to seven years. Keeping to one month reduces seasonal differences, and images with too much cloud or obscured ground over a cell are skipped.</p>
+        <p>The app divides your area into square cells of about 1.28 km on a side and gathers one Sentinel-2 image of each cell per year, in the month you choose, for three to seven years. A search needs at least three years because the method compares each change with the images around it, which separates a lasting change, such as a new building, from one that comes and goes, such as a harvested field. Keeping to one month reduces seasonal differences, and images with too much cloud or obscured ground over a cell are skipped.</p>
         <p>A model called GeoRSCLIP, a version of CLIP that learned to match pictures with captions from millions of remote-sensing images, places your words and each image on a common scale. For every date it estimates how much a cell resembles your <strong>Before</strong> state and your <strong>After</strong> state, looking at the whole cell and at each ninth of it, so that a change in one corner can still count.</p>
         <p>Areas of more than 144 cells are searched in stages of 144 and need a browser with WebGPU. A large search can take hours, so the app saves each finished cell in your browser, shows findings after every stage, and lets you continue a search you stopped. A repeat search over the same area reuses the images it has already processed.</p>
       </section>
