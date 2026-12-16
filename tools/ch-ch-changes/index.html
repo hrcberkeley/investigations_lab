@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="description" content="Find where and when a landscape changed, using satellite imagery and a search that runs in your browser." />
+  <title>Ch-Ch-Changes | Investigations Lab</title>
+  <link rel="stylesheet" href="../shared/toolkit.css">
+  <link rel="icon" href="data:," />
+  <script type="module" crossorigin src="./assets/index-BxnM7KvT.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dtu4dTay.css">
+  <script src="../shared/kit-context.js" data-tool="ch-ch-changes" defer></script>
+</head>
+<body>
+  <div class="app">
+  <header class="bar">
+    <div class="brand"><b>Investigations Lab</b><h1>| Ch-Ch-Changes</h1></div>
+    <span class="sp"></span>
+    <button id="open-about" class="btn sm" type="button" aria-haspopup="dialog">About this app</button>
+  </header>
+  <main class="workspace">
+    <aside class="side sidebar" aria-label="Search">
+      <details class="intro" id="first-run" open>
+        <summary>How to start</summary>
+        <h2>Find where and when a landscape changed</h2>
+        <p>Draw an area, describe the change, then compare the satellite images that bracket the likely date range.</p>
+        <p class="hint">Your change descriptions stay in this browser.</p>
+      </details>
+      <form id="search-form">
+        <section class="fsec">
+          <div class="section-title"><h2 class="fsec-h">1. Choose an area</h2><output id="area-size">No area selected</output></div>
+          <div class="buttons">
+            <button type="button" class="btn" id="draw" aria-pressed="false">Draw on map</button>
+            <button type="button" class="lnk" id="reset" disabled>Clear</button>
+          </div>
+          <div class="example">
+            <span>Try an example</span><button type="button" id="example">Gemini Solar ↗</button>
+          </div>
+        </section>
+        <section class="fsec">
+          <h2 class="fsec-h">2. Describe the change</h2>
+          <div class="query-fields">
+            <label class="fld"><span>Before</span><input type="text" id="before" name="before" placeholder="Farmland" maxlength="90" /></label>
+            <label class="fld"><span>After</span><input type="text" id="after" name="after" placeholder="Open-pit mine" maxlength="90" /></label>
+          </div>
+          <p class="hint">Leave one field empty to find an addition or removal.</p>
+          <details class="vocabulary">
+            <summary>Browse search terms <span id="vocabulary-count"></span></summary>
+            <p class="hint">Examples from ChangeScan’s vocabulary. You can search with your own wording.</p>
+            <div class="vocabulary-controls">
+              <label class="fld"><span>Filter terms</span><input id="filter-terms" type="search" placeholder="e.g. quarry" /></label>
+              <label class="fld"><span>Fill field</span><select id="term-target"><option value="before">Before</option><option value="after">After</option></select></label>
+            </div>
+            <select id="term-list" class="term-list" size="6" aria-label="Available search terms"></select>
+            <button type="button" class="btn term-use" id="use-term">Use selected term</button>
+            <p id="term-count" class="hint" role="status"></p>
+          </details>
+        </section>
+        <section class="fsec">
+          <h2 class="fsec-h">3. Choose the dates</h2>
+          <div class="dates">
+            <label class="fld"><span>From</span><select id="start" name="start"></select></label>
+            <label class="fld"><span>To</span><select id="end" name="end"></select></label>
+            <label class="fld"><span>Month</span><select id="month" name="month"></select></label>
+          </div>
+        </section>
+        <p id="scan-workload" class="hint" aria-live="polite" hidden></p>
+        <button id="submit" class="btn pri search-submit" type="submit">Search area <span aria-hidden="true">→</span></button>
+        <div class="scan-progress" id="scan-progress" hidden>
+          <div class="scan-progress-meta">
+            <label for="scan-meter" id="scan-meter-label">Scan progress</label>
+            <span id="scan-percent" aria-hidden="true"></span>
+          </div>
+          <progress id="scan-meter" aria-labelledby="scan-meter-label"></progress>
+          <p id="scan-count" aria-hidden="true"></p>
+        </div>
+        <button id="cancel" class="btn" type="button" hidden>Cancel search</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+      <section id="results" class="results" hidden aria-labelledby="results-title">
+        <div class="section-title"><h2 id="results-title">Likely matches</h2><output id="result-count"></output></div>
+        <label class="fld rank-by"><span>Rank by</span><select id="rank-by"><option value="fit">Fit to search</option><option value="interval">Place and date range</option><option value="location">Place</option></select></label>
+        <p id="searched-terms" class="hint"></p>
+        <p id="fit-note" class="hint">Higher fit means stronger image evidence for the requested change.</p>
+        <ol id="result-list"></ol>
+      </section>
+    </aside>
+    <section class="atlas" aria-label="Map and imagery">
+      <div id="map" aria-label="Satellite map"></div>
+      <div class="map-tools">
+        <form class="place-search" id="place-search" role="search" aria-label="Map place search">
+          <div class="place-search-row">
+            <label class="sr" for="map-place">Place name or latitude, longitude</label>
+            <input id="map-place" type="search" placeholder="Place or lat, lon" maxlength="160" required />
+            <button type="submit" class="btn sm">Go</button>
+          </div>
+          <p id="place-status" role="status" aria-live="polite"></p>
+          <p class="place-credit"><a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a></p>
+        </form>
+        <div id="draw-tip" class="draw-tip" hidden>Pick two opposite corners of the search area. Press Esc to cancel.</div>
+      </div>
+      <section id="inspection" class="inspection" hidden aria-labelledby="inspection-title">
+        <div class="section-title"><h2 id="inspection-title">Compare observations</h2><button id="close-inspection" type="button" class="lnk">Close</button></div>
+        <div class="comparison" id="comparison">
+          <img id="image-before" alt="Earlier satellite observation" />
+          <img id="image-after" alt="Later satellite observation" />
+          <div class="divider" aria-hidden="true"></div>
+          <label class="sr" for="swipe">Reveal earlier or later imagery</label><input id="swipe" type="range" min="0" max="100" value="50" />
+        </div>
+        <div class="source-dates"><a id="source-before" target="_blank" rel="noopener"></a><a id="source-after" target="_blank" rel="noopener"></a></div>
+        <p id="inspection-fit" class="inspection-fit" aria-live="polite"></p>
+        <p class="hint">Drag across the image to compare, or choose other observations below.</p>
+        <div class="observations"><label class="fld"><span>Earlier</span><select id="observation-before"></select></label><label class="fld"><span>Later</span><select id="observation-after"></select></label></div>
+        <p class="image-credit">Copernicus Sentinel-2 · Element 84 Earth Search</p>
+      </section>
+    </section>
+  </main>
+  </div>
+  <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">
+    <header class="about-heading">
+      <h2 id="about-title" tabindex="-1" autofocus>About this app</h2>
+      <form method="dialog"><button class="btn sm" type="submit">Close</button></form>
+    </header>
+    <div class="about-content" tabindex="0" role="region" aria-label="How the app works">
+      <p class="about-lead">Ch-Ch-Changes helps you find where a change like “desert to solar farm” may have happened and which satellite observations bracket it.</p>
+
+      <section aria-labelledby="about-imagery">
+        <h3 id="about-imagery">How a search works</h3>
+        <p>The app divides your search area into up to 144 patches, each at most about 1.28 km on a side, and compares images of each patch over time. It samples up to seven years in the month you choose. Comparing the same month reduces seasonal differences, and the app skips images with too much cloud or other obscured ground in that patch. When browser storage is available, a repeat search over the same drawn area can reuse observations it already processed.</p>
+        <p>A model called CLIP puts your words and the images on a common scale. For each date, it estimates how much the image resembles the <strong>Before</strong> state and the <strong>After</strong> state. It scores the whole patch and nine smaller parts, so a change in one corner can contribute to the result. The model uses a common reference built from about 1,000 remote-sensing terms when it compares images with your words. You can use your own wording, and browse the terms for ideas.</p>
+      </section>
+
+      <section aria-labelledby="about-method">
+        <h3 id="about-method">What the app takes from ChangeScan</h3>
+        <p>The method in the paper follows those resemblance scores over time. If you ask for “desert to solar farm,” it looks for the desert score to fall and the solar farm score to rise. It also checks whether the earlier image resembles desert and the later one resembles a solar farm. For an addition or removal, it follows just the state you named.</p>
+        <ul>
+          <li><strong>Where?</strong> ChangeScan compares every pair of dates at each location. A pair years apart may give the clearest view of the change and help the location rank higher.</li>
+          <li><strong>When?</strong> It checks the steps between successive observations, using nearby dates to reduce the influence of a single unusual image. The old state can fade before the new one appears, so a transition can span several steps.</li>
+        </ul>
+        <p><strong>Fit to search</strong> is the app’s additional ranking. It compares how well the two photos shown for each result support the requested change. In a transition, both states need to support their side of the change for the pair to score well. Fit scores compare candidates within a search.</p>
+      </section>
+
+      <section aria-labelledby="about-results">
+        <h3 id="about-results">How to read a result</h3>
+        <p>The two dates are when the satellite took the images. If you can see the change between them, those observations bound the time window. Use the slider to check both images, try other dates, and open the source records. Small features can be hard to see in Sentinel-2 imagery. Shadows, changes in vegetation, and gaps between clear images can also affect the ranking.</p>
+      </section>
+
+      <section aria-labelledby="about-data">
+        <h3 id="about-data">Data and privacy</h3>
+        <p>CLIP and the ranking run in your browser. Your change descriptions stay on your device. The app fetches Sentinel-2 imagery through Element 84, the basemap from Esri, and model files from Hugging Face. Place names entered in the map search go to Open-Meteo.</p>
+        <p class="about-links">
+          <a href="https://arxiv.org/abs/2612.13564" target="_blank" rel="noopener">ChangeScan paper</a>
+          <a href="https://github.com/DionysisChristopoulos/changescan" target="_blank" rel="noopener">Reference code</a>
+          <a href="https://github.com/Element84/earth-search" target="_blank" rel="noopener">Earth Search imagery</a>
+        </p>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>

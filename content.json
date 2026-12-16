@@ -406,6 +406,16 @@
       "image": "images/tools/kiln.jpg"
     },
     {
+      "id": "ch-ch-changes",
+      "stage": "verify",
+      "kind": "browser",
+      "name": "Ch-Ch-Changes",
+      "summary": "Find where and when a landscape changed. You draw an area and describe the change in your own words, and it searches Sentinel-2 imagery for the places and dates that fit, then shows you the images on either side of the change so you can judge it yourself.",
+      "launch": "ch-ch-changes/",
+      "needs": "Downloads a 152 MB model the first time you open it. Best on a laptop or desktop.",
+      "image": "images/tools/ch-ch-changes.jpg"
+    },
+    {
       "id": "embedscape",
       "stage": "analyze",
       "kind": "browser",
