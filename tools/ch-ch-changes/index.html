@@ -8,8 +8,8 @@
   <title>Ch-Ch-Changes | Investigations Lab</title>
   <link rel="stylesheet" href="../shared/toolkit.css">
   <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-BxnM7KvT.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Dtu4dTay.css">
+  <script type="module" crossorigin src="./assets/index-xgbhYrny.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BDikoTot.css">
   <script src="../shared/kit-context.js" data-tool="ch-ch-changes" defer></script>
 </head>
 <body>
@@ -77,6 +77,13 @@
         </div>
         <button id="cancel" class="btn" type="button" hidden>Cancel search</button>
         <p id="status" role="status" aria-live="polite"></p>
+        <div id="resume" class="resume" hidden>
+          <p id="resume-text"></p>
+          <div class="buttons">
+            <button type="button" class="btn" id="resume-continue">Continue search</button>
+            <button type="button" class="lnk" id="resume-discard">Discard</button>
+          </div>
+        </div>
       </form>
       <section id="results" class="results" hidden aria-labelledby="results-title">
         <div class="section-title"><h2 id="results-title">Likely matches</h2><output id="result-count"></output></div>
@@ -127,7 +134,7 @@
 
       <section aria-labelledby="about-imagery">
         <h3 id="about-imagery">How a search works</h3>
-        <p>The app divides your search area into up to 144 patches, each at most about 1.28 km on a side, and compares images of each patch over time. It samples up to seven years in the month you choose. Comparing the same month reduces seasonal differences, and the app skips images with too much cloud or other obscured ground in that patch. When browser storage is available, a repeat search over the same drawn area can reuse observations it already processed.</p>
+        <p>The app divides your search area into patches, each at most about 1.28 km on a side, and compares images of each patch over time. Areas of more than 144 patches are searched in stages of 144 and need a browser with WebGPU. A search that size can take many hours, so the app saves each finished patch in your browser, shows findings after every stage, and lets you continue a search you stopped. It samples up to seven years in the month you choose. Comparing the same month reduces seasonal differences, and the app skips images with too much cloud or other obscured ground in that patch. When browser storage is available, a repeat search over the same drawn area can reuse observations it already processed.</p>
         <p>A model called CLIP puts your words and the images on a common scale. For each date, it estimates how much the image resembles the <strong>Before</strong> state and the <strong>After</strong> state. It scores the whole patch and nine smaller parts, so a change in one corner can contribute to the result. The model uses a common reference built from about 1,000 remote-sensing terms when it compares images with your words. You can use your own wording, and browse the terms for ideas.</p>
       </section>
 

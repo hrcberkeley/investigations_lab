@@ -412,7 +412,7 @@
       "name": "Ch-Ch-Changes",
       "summary": "Find where and when a landscape changed. You draw an area and describe the change in your own words, and it searches Sentinel-2 imagery for the places and dates that fit, then shows you the images on either side of the change so you can judge it yourself.",
       "launch": "ch-ch-changes/",
-      "needs": "Downloads a 152 MB model the first time you open it. Best on a laptop or desktop.",
+      "needs": "Downloads about 240 MB of model files the first time you search, or 152 MB in a browser without WebGPU. Areas of more than 144 cells need WebGPU, and are searched in stages that save their progress so a long search can be stopped and continued.",
       "image": "images/tools/ch-ch-changes.jpg"
     },
     {
