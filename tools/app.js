@@ -48,8 +48,8 @@ const TOOLS = [
         id: 'ch-ch-changes', name: 'Ch-Ch-Changes', stage: 'verify', url: './ch-ch-changes/',
         summary: 'Find where and when a landscape changed, by describing the change in your own words and searching satellite imagery of an area you draw for the places and dates that fit.',
         files: 'Uses no files of yours. Your change descriptions stay in your browser; the area you draw is sent out to fetch imagery.', custody: false,
-        contacts: 'Hugging Face, once, for the CLIP model; Element84 Earth Search for Sentinel-2 imagery of the area you draw; Open-Meteo for place search; Esri for the basemap.',
-        download: '240 MB, or 152 MB without WebGPU',
+        contacts: 'Hugging Face, once, for the GeoRSCLIP model; jsDelivr for code libraries; Element84 Earth Search for Sentinel-2 imagery of the area you draw; Open-Meteo for place search; Esri for the basemap.',
+        download: '132 MB',
         read: [['verification', 'Digital Verification']]
     },
     {

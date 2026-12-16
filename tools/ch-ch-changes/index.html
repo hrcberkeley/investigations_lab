@@ -8,8 +8,8 @@
   <title>Ch-Ch-Changes | Investigations Lab</title>
   <link rel="stylesheet" href="../shared/toolkit.css">
   <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-76NIWNb8.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D3DkAv_g.css">
+  <script type="module" crossorigin src="./assets/index-CScNmH8x.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index--_ibO5TZ.css">
   <script src="../shared/kit-context.js" data-tool="ch-ch-changes" defer></script>
 </head>
 <body>
@@ -77,13 +77,12 @@
         </div>
         <button id="cancel" class="btn" type="button" hidden>Cancel search</button>
         <p id="status" role="status" aria-live="polite"></p>
-        <div id="resume" class="resume" hidden>
-          <p id="resume-text"></p>
-          <div class="buttons">
-            <button type="button" class="btn" id="resume-continue">Continue search</button>
-            <button type="button" class="lnk" id="resume-discard">Discard</button>
-          </div>
-        </div>
+        <details id="saved" class="saved" hidden>
+          <summary>Saved searches <span id="saved-count" class="mono"></span></summary>
+          <ul id="saved-list"></ul>
+          <p id="saved-usage" class="hint"></p>
+          <button type="button" class="lnk" id="saved-clear">Delete everything</button>
+        </details>
       </form>
       <section id="results" class="results" hidden aria-labelledby="results-title">
         <div class="section-title"><h2 id="results-title">Likely matches</h2>
@@ -146,14 +145,14 @@
       <section aria-labelledby="about-imagery">
         <h3 id="about-imagery">How a search works</h3>
         <p>The app divides your area into square cells of about 1.28 km on a side and gathers one Sentinel-2 image of each cell per year, in the month you choose, for up to seven years. Keeping to one month reduces seasonal differences, and images with too much cloud or obscured ground over a cell are skipped.</p>
-        <p>A model called CLIP, which was trained to match pictures with captions, places your words and each image on a common scale. For every date it estimates how much a cell resembles your <strong>Before</strong> state and your <strong>After</strong> state, looking at the whole cell and at each ninth of it, so that a change in one corner can still count.</p>
+        <p>A model called GeoRSCLIP, a version of CLIP that learned to match pictures with captions from millions of remote-sensing images, places your words and each image on a common scale. For every date it estimates how much a cell resembles your <strong>Before</strong> state and your <strong>After</strong> state, looking at the whole cell and at each ninth of it, so that a change in one corner can still count.</p>
         <p>Areas of more than 144 cells are searched in stages of 144 and need a browser with WebGPU. A large search can take hours, so the app saves each finished cell in your browser, shows findings after every stage, and lets you continue a search you stopped. A repeat search over the same area reuses the images it has already processed.</p>
       </section>
 
       <section aria-labelledby="about-method">
         <h3 id="about-method">How it relates to ChangeScan</h3>
         <p>The ranking is adapted from ChangeScan, a method for finding changes described in plain words across archives of Earth observation images (Christopoulos and colleagues, 2026). The app uses the paper’s scoring equations, ported from the authors’ code and checked against it. They follow each state over time, looking for the Before state to fade and the After state to appear, and they reward a pair of dates only when the earlier image actually resembles the Before state and the later one the After state. They compare every pair of dates to find where a change happened and the steps between successive images to find when. For an addition or a removal they follow just the state you named. Your words are compared against a shared reference built from about a thousand remote-sensing terms, the same list the paper uses, which you can browse for ideas. You can also use your own wording.</p>
-        <p>The setting is the app’s own. The paper evaluated the method on aerial and commercial satellite imagery with a resolution between half a metre and three metres, while this app uses free Sentinel-2 imagery at 10 metres, where a ninth of a cell is only about 43 pixels across and small features may not show at all. The app lays a regular grid over the area you draw, picks one image per year, and uses CLIP ViT-B/16, one of the smaller models the paper tested and not its strongest. <strong>Fit to search</strong>, the default ranking, is also the app’s addition. It asks how well the two images shown for a result support each side of the requested change. The paper’s own rankings, by place and by place and date range, remain available in the menu.</p>
+        <p>The setting is the app’s own. The paper evaluated the method on aerial and commercial satellite imagery with a resolution between half a metre and three metres, while this app uses free Sentinel-2 imagery at 10 metres, where a ninth of a cell is only about 43 pixels across and small features may not show at all. The app lays a regular grid over the area you draw and picks one image per year. It uses GeoRSCLIP ViT-B/32, a smaller sibling of the GeoRSCLIP model the paper tested, compressed to about 132 MB so that it can be downloaded into a browser. In a small check on the paper’s Prague imagery, the compressed model ranked changes about as well as the full-size one. <strong>Fit to search</strong>, the default ranking, is also the app’s addition. It asks how well the two images shown for a result support each side of the requested change. The paper’s own rankings, by place and by place and date range, remain available in the menu.</p>
       </section>
 
       <section aria-labelledby="about-results">
@@ -164,7 +163,7 @@
 
       <section aria-labelledby="about-data">
         <h3 id="about-data">Data and privacy</h3>
-        <p>CLIP and the ranking run in your browser, and your change descriptions stay on your device. The processed images of a search are kept in your browser’s storage until you clear this site’s data. The app fetches Sentinel-2 imagery through Element 84, the basemap from Esri, model files from Hugging Face, and its machine-learning code libraries from jsDelivr. Place names entered in the map search go to Open-Meteo.</p>
+        <p>GeoRSCLIP and the ranking run in your browser, and your change descriptions stay on your device. The processed images of each search, and the downloaded model, are kept in your browser’s storage so that you can return to a search later. You can delete a search and its images, or everything the app has stored, from the list of saved searches. The app fetches Sentinel-2 imagery through Element 84, the basemap from Esri, the compressed GeoRSCLIP model from Hugging Face, and its machine-learning code libraries from jsDelivr. Place names entered in the map search go to Open-Meteo.</p>
         <p class="about-links">
           <a href="https://arxiv.org/abs/2612.13564" target="_blank" rel="noopener">ChangeScan paper</a>
           <a href="https://github.com/DionysisChristopoulos/changescan" target="_blank" rel="noopener">Reference code</a>
