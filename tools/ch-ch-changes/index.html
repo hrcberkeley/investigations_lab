@@ -8,8 +8,8 @@
   <title>Ch-Ch-Changes | Investigations Lab</title>
   <link rel="stylesheet" href="../shared/toolkit.css">
   <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-xgbhYrny.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BDikoTot.css">
+  <script type="module" crossorigin src="./assets/index-76NIWNb8.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D3DkAv_g.css">
   <script src="../shared/kit-context.js" data-tool="ch-ch-changes" defer></script>
 </head>
 <body>
@@ -86,7 +86,18 @@
         </div>
       </form>
       <section id="results" class="results" hidden aria-labelledby="results-title">
-        <div class="section-title"><h2 id="results-title">Likely matches</h2><output id="result-count"></output></div>
+        <div class="section-title"><h2 id="results-title">Likely matches</h2>
+          <div class="result-meta"><output id="result-count"></output>
+            <details class="threshold" id="threshold-menu">
+              <summary aria-label="Minimum strength">≥ <span id="threshold-value">0.80</span></summary>
+              <div class="threshold-panel">
+                <label for="threshold">Minimum strength</label>
+                <input id="threshold" type="range" min="0" max="1" step="0.05" value="0.8">
+                <p class="hint">1 is the strongest finding in this search.</p>
+              </div>
+            </details>
+          </div>
+        </div>
         <label class="fld rank-by"><span>Rank by</span><select id="rank-by"><option value="fit">Fit to search</option><option value="interval">Place and date range</option><option value="location">Place</option></select></label>
         <p id="searched-terms" class="hint"></p>
         <p id="fit-note" class="hint">Higher fit means stronger image evidence for the requested change.</p>
@@ -130,32 +141,30 @@
       <form method="dialog"><button class="btn sm" type="submit">Close</button></form>
     </header>
     <div class="about-content" tabindex="0" role="region" aria-label="How the app works">
-      <p class="about-lead">Ch-Ch-Changes helps you find where a change like “desert to solar farm” may have happened and which satellite observations bracket it.</p>
+      <p class="about-lead">Ch-Ch-Changes helps you find where a change like “desert to solar farm” may have happened in an area you draw, and which satellite images bracket it in time.</p>
 
       <section aria-labelledby="about-imagery">
         <h3 id="about-imagery">How a search works</h3>
-        <p>The app divides your search area into patches, each at most about 1.28 km on a side, and compares images of each patch over time. Areas of more than 144 patches are searched in stages of 144 and need a browser with WebGPU. A search that size can take many hours, so the app saves each finished patch in your browser, shows findings after every stage, and lets you continue a search you stopped. It samples up to seven years in the month you choose. Comparing the same month reduces seasonal differences, and the app skips images with too much cloud or other obscured ground in that patch. When browser storage is available, a repeat search over the same drawn area can reuse observations it already processed.</p>
-        <p>A model called CLIP puts your words and the images on a common scale. For each date, it estimates how much the image resembles the <strong>Before</strong> state and the <strong>After</strong> state. It scores the whole patch and nine smaller parts, so a change in one corner can contribute to the result. The model uses a common reference built from about 1,000 remote-sensing terms when it compares images with your words. You can use your own wording, and browse the terms for ideas.</p>
+        <p>The app divides your area into square cells of about 1.28 km on a side and gathers one Sentinel-2 image of each cell per year, in the month you choose, for up to seven years. Keeping to one month reduces seasonal differences, and images with too much cloud or obscured ground over a cell are skipped.</p>
+        <p>A model called CLIP, which was trained to match pictures with captions, places your words and each image on a common scale. For every date it estimates how much a cell resembles your <strong>Before</strong> state and your <strong>After</strong> state, looking at the whole cell and at each ninth of it, so that a change in one corner can still count.</p>
+        <p>Areas of more than 144 cells are searched in stages of 144 and need a browser with WebGPU. A large search can take hours, so the app saves each finished cell in your browser, shows findings after every stage, and lets you continue a search you stopped. A repeat search over the same area reuses the images it has already processed.</p>
       </section>
 
       <section aria-labelledby="about-method">
-        <h3 id="about-method">What the app takes from ChangeScan</h3>
-        <p>The method in the paper follows those resemblance scores over time. If you ask for “desert to solar farm,” it looks for the desert score to fall and the solar farm score to rise. It also checks whether the earlier image resembles desert and the later one resembles a solar farm. For an addition or removal, it follows just the state you named.</p>
-        <ul>
-          <li><strong>Where?</strong> ChangeScan compares every pair of dates at each location. A pair years apart may give the clearest view of the change and help the location rank higher.</li>
-          <li><strong>When?</strong> It checks the steps between successive observations, using nearby dates to reduce the influence of a single unusual image. The old state can fade before the new one appears, so a transition can span several steps.</li>
-        </ul>
-        <p><strong>Fit to search</strong> is the app’s additional ranking. It compares how well the two photos shown for each result support the requested change. In a transition, both states need to support their side of the change for the pair to score well. Fit scores compare candidates within a search.</p>
+        <h3 id="about-method">How it relates to ChangeScan</h3>
+        <p>The ranking is adapted from ChangeScan, a method for finding changes described in plain words across archives of Earth observation images (Christopoulos and colleagues, 2026). The app uses the paper’s scoring equations, ported from the authors’ code and checked against it. They follow each state over time, looking for the Before state to fade and the After state to appear, and they reward a pair of dates only when the earlier image actually resembles the Before state and the later one the After state. They compare every pair of dates to find where a change happened and the steps between successive images to find when. For an addition or a removal they follow just the state you named. Your words are compared against a shared reference built from about a thousand remote-sensing terms, the same list the paper uses, which you can browse for ideas. You can also use your own wording.</p>
+        <p>The setting is the app’s own. The paper evaluated the method on aerial and commercial satellite imagery with a resolution between half a metre and three metres, while this app uses free Sentinel-2 imagery at 10 metres, where a ninth of a cell is only about 43 pixels across and small features may not show at all. The app lays a regular grid over the area you draw, picks one image per year, and uses CLIP ViT-B/16, one of the smaller models the paper tested and not its strongest. <strong>Fit to search</strong>, the default ranking, is also the app’s addition. It asks how well the two images shown for a result support each side of the requested change. The paper’s own rankings, by place and by place and date range, remain available in the menu.</p>
       </section>
 
       <section aria-labelledby="about-results">
         <h3 id="about-results">How to read a result</h3>
-        <p>The two dates are when the satellite took the images. If you can see the change between them, those observations bound the time window. Use the slider to check both images, try other dates, and open the source records. Small features can be hard to see in Sentinel-2 imagery. Shadows, changes in vegetation, and gaps between clear images can also affect the ranking.</p>
+        <p>Scores only compare the cells of one search with each other. The paper sets no threshold for when a change has happened, so the app scales the scores of each search from 0 to 1, where 1 is its strongest finding, and lists the findings at or above 0.80 by default. You can lower the threshold from the menu next to the number of findings to see more.</p>
+        <p>The two dates of a result are when the satellite took the images. If you can see the change between them, those images bound the time window, though the change may have happened at any point between them. Use the slider to compare the images, try other dates, and open the source records. Shadows, seasonal vegetation and long gaps between clear images can all mislead the ranking, so treat every result as a lead to check.</p>
       </section>
 
       <section aria-labelledby="about-data">
         <h3 id="about-data">Data and privacy</h3>
-        <p>CLIP and the ranking run in your browser. Your change descriptions stay on your device. The app fetches Sentinel-2 imagery through Element 84, the basemap from Esri, and model files from Hugging Face. Place names entered in the map search go to Open-Meteo.</p>
+        <p>CLIP and the ranking run in your browser, and your change descriptions stay on your device. The processed images of a search are kept in your browser’s storage until you clear this site’s data. The app fetches Sentinel-2 imagery through Element 84, the basemap from Esri, model files from Hugging Face, and its machine-learning code libraries from jsDelivr. Place names entered in the map search go to Open-Meteo.</p>
         <p class="about-links">
           <a href="https://arxiv.org/abs/2612.13564" target="_blank" rel="noopener">ChangeScan paper</a>
           <a href="https://github.com/DionysisChristopoulos/changescan" target="_blank" rel="noopener">Reference code</a>
