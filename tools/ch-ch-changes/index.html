@@ -8,8 +8,8 @@
   <title>Ch-Ch-Changes | Investigations Lab</title>
   <link rel="stylesheet" href="../shared/toolkit.css">
   <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-Cw71eckU.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index--_ibO5TZ.css">
+  <script type="module" crossorigin src="./assets/index-D715vrW6.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Y2gNEbA2.css">
   <script src="../shared/kit-context.js" data-tool="ch-ch-changes" defer></script>
 </head>
 <body>
@@ -87,7 +87,7 @@
       <section id="results" class="results" hidden aria-labelledby="results-title">
         <div class="section-title"><h2 id="results-title">Likely matches</h2>
           <div class="result-meta"><output id="result-count"></output>
-            <details class="threshold" id="threshold-menu">
+            <details class="threshold menu" id="threshold-menu">
               <summary aria-label="Minimum strength">≥ <span id="threshold-value">0.80</span></summary>
               <div class="threshold-panel">
                 <label for="threshold">Minimum strength</label>
@@ -118,7 +118,19 @@
         <div id="draw-tip" class="draw-tip" hidden>Pick two opposite corners of the search area. Press Esc to cancel.</div>
       </div>
       <section id="inspection" class="inspection" hidden aria-labelledby="inspection-title">
-        <div class="section-title"><h2 id="inspection-title">Compare observations</h2><button id="close-inspection" type="button" class="lnk">Close</button></div>
+        <div class="section-title"><h2 id="inspection-title">Compare observations</h2>
+          <div class="inspection-actions">
+            <details class="menu" id="open-in">
+              <summary>Open in</summary>
+              <ul class="menu-panel" id="open-in-list"></ul>
+            </details>
+            <button id="close-inspection" type="button" class="lnk">Close</button>
+          </div>
+        </div>
+        <div class="imagery" role="group" aria-label="Imagery">
+          <button type="button" id="imagery-sentinel" aria-pressed="true">Sentinel-2</button>
+          <button type="button" id="imagery-esri" aria-pressed="false">Esri archive</button>
+        </div>
         <div class="comparison" id="comparison">
           <img id="image-before" alt="Earlier satellite observation" />
           <img id="image-after" alt="Later satellite observation" />
@@ -129,7 +141,7 @@
         <p id="inspection-fit" class="inspection-fit" aria-live="polite"></p>
         <p class="hint">Drag across the image to compare, or choose other observations below.</p>
         <div class="observations"><label class="fld"><span>Earlier</span><select id="observation-before"></select></label><label class="fld"><span>Later</span><select id="observation-after"></select></label></div>
-        <p class="image-credit">Copernicus Sentinel-2 · Element 84 Earth Search</p>
+        <p class="image-credit" id="image-credit">Copernicus Sentinel-2 · Element 84 Earth Search</p>
       </section>
     </section>
   </main>
@@ -153,6 +165,7 @@
         <h3 id="about-method">How it relates to ChangeScan</h3>
         <p>The ranking is adapted from ChangeScan, a method for finding changes described in plain words across archives of Earth observation images (Christopoulos and colleagues, 2026). The app uses the paper’s scoring equations, ported from the authors’ code and checked against it. They follow each state over time, looking for the Before state to fade and the After state to appear, and they reward a pair of dates only when the earlier image actually resembles the Before state and the later one the After state. They compare every pair of dates to find where a change happened and the steps between successive images to find when. For an addition or a removal they follow just the state you named. Your words are compared against a shared reference built from about a thousand remote-sensing terms, the same list the paper uses, which you can browse for ideas. You can also use your own wording.</p>
         <p>The setting is the app’s own. The paper evaluated the method on aerial and commercial satellite imagery with a resolution between half a metre and three metres, while this app uses free Sentinel-2 imagery at 10 metres, where a ninth of a cell is only about 43 pixels across and small features may not show at all. The app lays a regular grid over the area you draw and picks one image per year. It uses GeoRSCLIP ViT-B/32, a smaller sibling of the GeoRSCLIP model the paper tested, compressed to about 132 MB so that it can be downloaded into a browser. In a small check on the paper’s Prague imagery, the compressed model ranked changes about as well as the full-size one. <strong>Fit to search</strong>, the default ranking, is also the app’s addition. It asks how well the two images shown for a result support each side of the requested change. The paper’s own rankings, by place and by place and date range, remain available in the menu.</p>
+        <p>To check a finding, a comparison can switch to Esri’s archive of World Imagery, which keeps earlier versions of its satellite and aerial basemap at about half a metre. The archive takes a new image of a place every year or two, in any season, and often has nothing from the last year or two, so it serves to look at a result more closely, not to search. Its images are not used in the ranking.</p>
       </section>
 
       <section aria-labelledby="about-results">
@@ -163,7 +176,7 @@
 
       <section aria-labelledby="about-data">
         <h3 id="about-data">Data and privacy</h3>
-        <p>GeoRSCLIP and the ranking run in your browser, and your change descriptions stay on your device. The processed images of each search, and the downloaded model, are kept in your browser’s storage so that you can return to a search later. You can delete a search and its images, or everything the app has stored, from the list of saved searches. The app fetches Sentinel-2 imagery through Element 84, the basemap from Esri, the compressed GeoRSCLIP model from Hugging Face, and its machine-learning code libraries from jsDelivr. Place names entered in the map search go to Open-Meteo.</p>
+        <p>GeoRSCLIP and the ranking run in your browser, and your change descriptions stay on your device. The processed images of each search, and the downloaded model, are kept in your browser’s storage so that you can return to a search later. You can delete a search and its images, or everything the app has stored, from the list of saved searches. The app fetches Sentinel-2 imagery through Element 84, the basemap and, when you switch a comparison to the Esri archive, archived high-resolution images and their capture dates from Esri, the compressed GeoRSCLIP model from Hugging Face, and its machine-learning code libraries from jsDelivr. Place names entered in the map search go to Open-Meteo.</p>
         <p class="about-links">
           <a href="https://arxiv.org/abs/2612.13564" target="_blank" rel="noopener">ChangeScan paper</a>
           <a href="https://github.com/DionysisChristopoulos/changescan" target="_blank" rel="noopener">Reference code</a>
