@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Videologue · Investigations Lab</title>
+<script src="../shared/kit-context.js" data-tool="videologue" defer></script>
+<link rel="stylesheet" href="../shared/toolkit.css">
+<style>
+.prog{margin-top:14px;display:grid;gap:8px;justify-items:start}
+.prog .track{width:100%;height:6px;border-radius:3px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.prog .fill{height:100%;width:0;background:var(--pri)}
+.prog p{margin:0;font-size:13.5px;color:var(--ink-2)}
+.look{margin:28px 0 0;padding:0;border:0}
+.look legend,.look h2{margin:0 0 4px;padding:0;font-size:18px;font-weight:700}
+.pick{display:grid;grid-template-columns:18px minmax(0,1fr);gap:2px 10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.pick input{margin-top:3px}
+.pick strong{font-size:14.5px}
+.pick .hint{grid-column:2}
+.leads{margin-top:22px;border:1px solid var(--caveat);border-radius:3px;padding:14px}
+.leads h2{margin:0 0 6px;font-size:16px}
+.leads p{margin:0 0 10px;font-size:13.5px}
+.opts{margin-top:12px;display:flex;flex-wrap:wrap;gap:14px 24px}
+.opts input[type=number]{width:100px}
+.side-sec{border-top:1px solid var(--line);padding-block:12px;display:grid;gap:8px}
+.side-sec:first-of-type{border-top:0}
+.side-sec h3{margin:0;font-size:13.5px;font-weight:700}
+.side-acts{display:flex;flex-wrap:wrap;gap:6px}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.vrow b{overflow-wrap:anywhere;font-weight:600}
+.vrow .muted{grid-column:1/-1}
+.picked{position:sticky;top:-16px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--ink);border-radius:3px;background:var(--surface)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.tile{position:relative;border:1px solid var(--line);border-radius:3px;background:var(--surface);min-width:0;display:flex;flex-direction:column}
+.tile:hover{border-color:var(--line-2)}
+.tile.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.tile .im{position:relative;display:block;width:100%;aspect-ratio:1;border:0;padding:0;background:var(--surface-2);cursor:pointer}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tile .tick{position:absolute;left:0;top:0;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;background:rgba(255,255,255,.88);border-radius:3px 0 3px 0}
+.tile .cap{padding:7px 9px 9px;font-size:13px;line-height:1.35;color:var(--ink-2);display:grid;gap:2px;min-width:0}
+.tile .cap b{color:var(--ink);font-size:14px;overflow-wrap:anywhere}
+.tile .cap .f{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .mono,.tl-time{font:12.5px var(--mono)}
+.lead{color:var(--caveat);font-weight:600;font-size:12.5px}
+.ok-t{color:var(--good);font-weight:600;font-size:12.5px}.no-t{color:var(--crit);font-weight:600;font-size:12.5px}
+.tile textarea{width:100%;font:13px/1.35 var(--sans);border:1px solid var(--line-2);border-radius:3px;padding:5px 7px;resize:vertical;min-height:52px}
+.tile .mv{display:flex;flex-wrap:wrap;gap:10px}
+.cbtn{display:grid;gap:1px;text-align:left;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:3px;background:var(--surface);cursor:pointer}
+.cbtn[aria-current=true]{border-color:var(--ink);box-shadow:inset 3px 0 0 var(--accent)}
+.cbtn b{overflow-wrap:anywhere}
+.cform{display:grid;gap:12px;padding:14px}
+.cform input,.cform textarea{width:100%;max-width:80ch}
+textarea{font:14px/1.45 var(--sans);color:var(--ink);border:1px solid var(--line-2);border-radius:3px;padding:7px 9px}
+dialog{border:1px solid var(--line-2);border-radius:3px;padding:0;background:var(--surface);color:var(--ink);width:min(1080px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
+dialog::backdrop{background:rgba(8,17,31,.55)}
+.dlg-h{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.dlg-h h2{margin:0;font-size:18px;flex:1;min-width:0;overflow-wrap:anywhere}
+.dlg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;padding:16px;align-items:start}
+.view{position:relative;justify-self:center;width:fit-content;max-width:100%;background:var(--surface-2)}
+.view img,.view video{display:block;max-width:100%;max-height:62vh}
+.bx{position:absolute;border:2px solid var(--marker);outline:1px solid var(--ink);pointer-events:none}
+.dlg dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:13.5px}
+.dlg dt{color:var(--muted)}.dlg dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.seen{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.seen figure{margin:0;width:92px;font-size:12px}
+.seen img{width:92px;height:92px;object-fit:contain;background:var(--surface-2);border:1px solid var(--line)}
+.dlg .fld{margin-top:12px}.dlg .fld input,.dlg .fld textarea,.dlg .fld select{width:100%}
+#sheet-prev{width:100%;height:auto;border:1px solid var(--line-2);display:block}
+@media (max-width:860px){.imp,.rev{grid-template-columns:minmax(0,1fr)}.exp{grid-template-columns:minmax(0,1fr);height:auto}#side{border-right:0;border-bottom:1px solid var(--line)}.dlg{grid-template-columns:minmax(0,1fr)}.bar{overflow-x:auto}.brand span,.hdr-ds{display:none}.picked{top:0}.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <button class="brand" id="brand" type="button" title="Back to the start">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/></svg>
+      <b>Investigations Lab</b><span>Videologue</span>
+    </button>
+    <div class="hdr-ds"><span class="ds-name" id="hdr-count"></span></div>
+    <div class="seg" id="views" role="group" aria-label="What to look at" hidden>
+      <button type="button" data-view="things">Found things</button>
+      <button type="button" data-view="collections">Collections</button>
+    </div>
+    <div class="sp"></div>
+    <button class="btn" type="button" id="hdr-add" hidden>Add videos</button>
+  </header>
+
+  <!-- 1. Bring in -->
+  <section class="screen wrap" id="scr-import">
+    <div class="imp">
+      <div>
+        <h1>Make a catalogue of what appears in your videos</h1>
+        <p class="lede">Add one video or a whole folder, and Videologue goes through them picture by picture and gathers the people, faces, vehicles, flags and other things it finds, each with the file it came from and the moment it appears. You can then check what it found, gather the pieces that matter into collections, and export them as contact sheets. Your videos are read in this browser and are never uploaded, and what you find is saved in this browser's own storage.</p>
+        <div class="drop" id="drop">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="4" y="8" width="26" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 13v8l7-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <strong>Drop videos or a folder here</strong>
+          <span class="muted">or</span>
+          <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+            <button class="btn pri lg" type="button" id="pick">Choose videos</button>
+            <button class="btn lg" type="button" id="pick-dir">Choose a folder</button>
+          </span>
+          <input type="file" id="file" accept="video/*,.mkv,.mov,.m4v" multiple hidden>
+          <input type="file" id="dir" webkitdirectory multiple hidden>
+        </div>
+        <div class="prog" id="prog" hidden>
+          <div class="track"><div class="fill" id="prog-fill"></div></div>
+          <p id="prog-text"></p>
+          <button class="btn" type="button" id="stop">Stop and keep what was found so far</button>
+        </div>
+        <p id="imp-msg" class="imp-msg" role="alert" hidden></p>
+
+        <form id="look" autocomplete="off">
+          <fieldset class="look">
+            <legend>What should it look for?</legend>
+            <p class="hint" style="margin-bottom:10px">Choose before you add videos. A shorter list gives you less to sort through afterwards.</p>
+            <div id="look-groups"></div>
+            <label class="pick"><input type="checkbox" name="faces" checked><strong>Faces</strong><span class="hint">Finds where faces are. It does not recognise anyone, and it cannot tell you whether two faces belong to the same person.</span></label>
+            <label class="pick"><input type="checkbox" name="described"><strong>Something you describe, such as buildings</strong><span class="hint" id="described-hint">Use this for anything that is not in the lists above. It downloads a further model the first time and makes the search slower for every description you add.</span></label>
+            <label class="fld" id="phrases-f" style="margin:0 0 10px 28px" hidden><span>Up to five short descriptions in English, separated by commas</span><input type="text" name="phrases" value="building" maxlength="200"></label>
+          </fieldset>
+
+          <section class="leads" aria-labelledby="leads-h">
+            <h2 id="leads-h" class="mk-caveat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 14.8 14H1.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.6M8 11.6v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Weapons and possible victims, as unvalidated leads</span></h2>
+            <p>Nobody has validated these detectors on footage from real investigations, and they are often wrong. They are switched off unless you ask for them. Whatever they suggest stays marked as an unvalidated lead until a person has looked at it, and a video where they find nothing may still show weapons or people who have been harmed.</p>
+            <label class="pick"><input type="checkbox" name="gun"><strong>Possible firearms</strong><span class="hint">In our check on 749 public photographs, it reported a firearm in about 67 of every 100 that show a weapon, and raised a false alarm in up to 5 of every 100 that are not labelled as showing any. Expect it to do worse on shaky, dark or low-quality video.</span></label>
+            <label class="pick"><input type="checkbox" name="war"><strong>The Lab's earlier weapon and victim model</strong><span class="hint">This is the only one that tries to find heavy weapons, soldiers and victims, and it is the weakest model here. In the same check it noticed a weapon in about 31 of every 100 pictures that show one, and it marked a "victim" in about 5 of every 100 ordinary photographs of people. We have no measure of how many real victims it misses.</span></label>
+          </section>
+
+          <details class="fmt-d">
+            <summary>How the videos are read</summary>
+            <div class="opts">
+              <label class="fld"><span>Seconds between pictures</span><input type="number" name="every" min="0.1" max="60" step="0.1" value="0.5"></label>
+              <label class="fld"><span>Lowest score to keep, <output id="o-min">0.40</output></span><input type="range" name="min" min="0.2" max="0.9" step="0.05" value="0.4"></label>
+              <label class="fld"><span>Group repeats when they look alike, <output id="o-same">0.80</output></span><input type="range" name="same" min="0.6" max="1" step="0.05" value="0.8"></label>
+            </div>
+            <p class="hint" style="margin-top:8px">The tool looks at one picture at each interval, so anything that appears and disappears between two pictures is missed. When something seems to return later in the same video, its appearances are grouped under one entry. A higher number groups fewer of them, and 1.00 never does, which is the safer choice when two people are dressed alike.</p>
+          </details>
+        </form>
+      </div>
+      <aside class="imp-side">
+        <div id="saved"></div>
+        <button class="sample" type="button" id="import-btn">
+          <span class="badge">Collection file</span>
+          <strong>Open a collection someone sent you</strong>
+          <span class="muted">Choose a <code>.videologue</code> file that was downloaded from this tool on this or another computer. Its pictures and notes are added to what is already here.</span>
+          <span class="go">Choose the file</span>
+        </button>
+        <input type="file" id="import-file" accept=".videologue,application/json" hidden>
+        <p class="note"><b>What gets downloaded.</b> <span id="dl-note">The first time you add a video, this tool downloads its models from Hugging Face and the code that runs them from jsDelivr. The browser keeps a copy.</span> Those two servers can see that this computer asked for the models. They never see your videos.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 2. Check -->
+  <section class="screen wrap" id="scr-review" hidden><div class="rev" id="rev"></div></section>
+
+  <!-- 3. Work -->
+  <section class="screen" id="scr-work" hidden>
+    <div class="exp">
+      <aside id="side" aria-label="Options">
+        <div data-for="things">
+          <div class="side-sec">
+            <label class="fld"><span>Video</span><select id="f-video"></select></label>
+            <label class="fld"><span>Checked by a person</span><select id="f-status">
+              <option value="open" selected>Everything not marked as wrong</option><option value="unchecked">Not checked yet</option><option value="confirmed">Marked as right</option><option value="rejected">Marked as wrong</option><option value="all">Everything</option></select></label>
+            <label class="fld"><span>Order</span><select id="f-sort"><option value="time">By video, then by time</option><option value="score">Highest score first</option><option value="often">Seen most often first</option></select></label>
+          </div>
+          <div class="side-sec">
+            <h3>Kinds of things</h3>
+            <div class="cl-tools"><button class="lnk" type="button" id="f-all">Show all</button><button class="lnk" type="button" id="f-none">Hide all</button></div>
+            <div class="cl" id="f-labels" style="max-height:340px"></div>
+          </div>
+          <details class="side-sec fsec"><summary class="fsec-h">Videos and storage</summary>
+            <div id="vids"></div>
+            <div class="side-acts"><button class="btn sm" type="button" id="wipe">Delete everything</button></div>
+            <p class="hint">Deleting removes what this tool saved in this browser. Your own video files are not touched.</p>
+          </details>
+        </div>
+        <div data-for="collections">
+          <div class="side-sec"><h3>Your collections</h3><div id="clist" style="display:grid;gap:6px"></div>
+            <div class="side-acts"><button class="btn sm" type="button" id="c-new">Start a new collection</button></div></div>
+        </div>
+      </aside>
+      <main id="main">
+        <div data-for="things" style="display:grid;gap:14px">
+          <p class="headline" id="t-head" role="status" aria-live="polite"></p>
+          <div class="picked" id="picked" role="region" aria-label="Chosen items"></div>
+          <div class="grid" id="t-grid"></div>
+          <div class="tb-more" id="t-more" hidden><button class="btn" type="button">Show more</button></div>
+        </div>
+        <div data-for="collections" id="cview" style="display:grid;gap:14px"></div>
+      </main>
+    </div>
+  </section>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-t">
+  <div class="dlg-h"><h2 id="dlg-t"></h2><button class="btn sm" type="button" id="dlg-prev">Previous</button><button class="btn sm" type="button" id="dlg-next">Next</button><button class="btn sm" type="button" data-close>Close</button></div>
+  <div class="dlg" id="dlg-b"></div>
+</dialog>
+
+<dialog id="sheet" aria-labelledby="sheet-t">
+  <div class="dlg-h"><h2 id="sheet-t">Make a contact sheet</h2><button class="btn sm" type="button" data-close>Close</button></div>
+  <div class="dlg">
+    <div><canvas id="sheet-prev" width="1240" height="1754" role="img" aria-label="Preview of the first page of the contact sheet"></canvas></div>
+    <form id="sheet-f" autocomplete="off">
+      <p class="hint" id="sheet-n"></p>
+      <label class="fld"><span>Title</span><input type="text" name="title" maxlength="140"></label>
+      <label class="fld"><span>Pictures</span><select name="pic"><option value="crop">The thing itself, cut out of the frame</option><option value="frame">The whole frame, with a box around the thing</option></select></label>
+      <label class="fld"><span>Pictures across the page</span><select name="cols"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+      <label class="chk" style="margin-top:12px"><input type="checkbox" name="notes" checked> Print my notes under the pictures</label>
+      <p class="hint" style="margin-top:12px">Every picture carries its source file and the time it was taken from. Leads that nobody has confirmed are labelled as such on the page.</p>
+      <div class="acts"><button class="btn pri" type="submit">Download as pictures</button><button class="btn" type="button" id="sheet-html">Download a page to print</button></div>
+      <p class="hint" id="sheet-msg" role="status" style="margin-top:8px"></p>
+    </form>
+  </div>
+</dialog>
+<div id="dropov"><div>Drop to add these videos</div></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

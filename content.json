@@ -436,6 +436,16 @@
       "image": "images/tools/jepajepa.jpg"
     },
     {
+      "id": "videologue",
+      "stage": "analyze",
+      "kind": "browser",
+      "name": "Videologue",
+      "summary": "Catalogue the people, faces, vehicles and other things that appear in your videos, gather them into collections, and export contact sheets that name the source file and time. Its weapon and victim detectors are unvalidated, so please treat what they suggest as leads to check.",
+      "launch": "videologue/",
+      "needs": "Downloads about 150 MB of models the first time, or about 60 MB on a computer without WebGPU.",
+      "image": "images/tools/videologue.jpg"
+    },
+    {
       "id": "brag",
       "stage": "analyze",
       "kind": "browser",

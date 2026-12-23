@@ -10,7 +10,7 @@
   const TOOLS = {
     queryforge: [2, ['searching', 'Searching for Data']],
     geolocator: [4, VER], autobolt: [4, null], kiln: [4, VER], skyline: [4, VER], 'ch-ch-changes': [4, VER],
-    embedscape: [5, null], jepajepa: [5, null], 'b-rag': [5, null], transcriber: [5, null],
+    embedscape: [5, null], jepajepa: [5, null], videologue: [5, null], 'b-rag': [5, null], transcriber: [5, null],
     translate: [5, null], surfer: [5, null], events: [5, null],
     censorama: [6, ['threat-modeling', 'Psycho-Social Threat Modeling']], hrcshare: [6, null]
   };

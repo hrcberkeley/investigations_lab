@@ -67,6 +67,13 @@ const TOOLS = [
         download: '95 MB'
     },
     {
+        id: 'videologue', name: 'Videologue', stage: 'analyze', url: './videologue/',
+        summary: 'Catalogue the people, faces, vehicles and other things that appear in your videos, gather them into collections, and export contact sheets that name the source file and time. Its weapon and victim detectors are unvalidated, so treat what they suggest as leads to check.',
+        files: 'Your videos stay on your computer.', custody: true,
+        contacts: 'Hugging Face for the models, with a further one of about 360 MB if you ask it to find something you describe; jsDelivr for the code that runs them.',
+        download: '150 MB'
+    },
+    {
         id: 'brag', name: 'B-RAG', stage: 'analyze', url: './b-rag/',
         summary: 'Ask questions of your own documents and get answers that cite the passages they came from. Open each cited passage before relying on it.',
         files: 'Your documents stay on your computer.', custody: true,
